@@ -17,6 +17,13 @@ export type IssuerRuntimeExtras = { crm?: CrmDealReader; links?: IssuedLinkStore
 const HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } as const;
 const unavailable = (): Response => Response.json({ error_code: "ISSUER_NOT_CONFIGURED", message: "ISSUER_NOT_CONFIGURED" }, { status: 503, headers: HEADERS });
 
+/** `SIX2FIT_DEAL_GUARD=on` enables the launch-minimum Deal guards (legacy link, remaining package, recent completion). Default off. */
+export const dealGuardOn = (env: Record<string, string | undefined>): boolean => (env["SIX2FIT_DEAL_GUARD"] ?? "").trim().toLowerCase() === "on";
+const guardWindowDays = (env: Record<string, string | undefined>): number => {
+  const n = Number((env["SIX2FIT_DEAL_GUARD_WINDOW_DAYS"] ?? "25").trim());
+  return Number.isInteger(n) && n >= 1 && n <= 365 ? n : 25;
+};
+
 const req = (env: Record<string, string | undefined>, name: string): string => {
   const v = (env[name] ?? "").trim();
   if (!v) throw new StoreError("NOT_CONFIGURED", "missing configuration", "CONFIG");
@@ -43,7 +50,7 @@ export function defaultIssuerExtras(env: Record<string, string | undefined>): Is
   try {
     if ((env["SIX2FIT_ONBOARDING_STORE"] ?? "").trim().toLowerCase() !== "crm") return {};
     const storageDir = req(env, "SIX2FIT_STAGING_STORAGE_DIR");
-    const { reader } = createCrmReader(env);
+    const { reader } = createCrmReader(env, {}, dealGuardOn(env));
     memo = {
       crm: reader,
       links: new FileIssuedLinkStore(join(storageDir, "issued-links")),
@@ -71,6 +78,7 @@ export async function handleIssueLinkFromEnv(request: Request, supplied: IssuerR
       baseUrl: req(env, "SIX2FIT_FORM_BASE_URL"),
       expectedOrgId: req(env, "SIX2FIT_EXPECTED_ORG_ID"),
       englishUi: false,
+      ...(dealGuardOn(env) ? { dealGuard: { windowDays: guardWindowDays(env) } } : {}),
       ttlSeconds: Number(req(env, "SIX2FIT_LINK_TTL_SECONDS")),
       ...(extras.now ? { now: extras.now } : {}),
     });

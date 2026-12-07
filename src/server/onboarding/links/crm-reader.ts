@@ -27,6 +27,7 @@ export const READER_SCHEMA: Readonly<Record<string, readonly string[]>> = {
   Contacts: ["Email", "Phone", "Mobile"],
   Requests: ["Contact", "Deal", "Form_Completion_Date", "uniqueformkey"],
 };
+export const GUARD_DEAL_FIELDS: readonly string[] = ["English_Form_Link", "Remaining_Pacakge", "Legacy_Link_Cleared"];
 export const CONSULTATION_MODULE = "Consultation_Submissions";
 export const CONSULTATION_SCHEMA: readonly string[] = ["Contact", "Email", "WhatsApp", "Onboarding_Prefill_JSON"];
 
@@ -36,6 +37,8 @@ export class ZohoCrmReader implements CrmDealReader {
     private readonly orgZgid: string,
     /** API name of the module displayed as "Requests" (a renamed custom module keeps its original API name, e.g. `CustomModule3`). */
     private readonly requestsModule = "Requests",
+    /** Also read the Deal-guard fields (`English_Form_Link`, `Remaining_Pacakge`, `Legacy_Link_Cleared`). Off by default: an absent field would fail the whole Deal read. */
+    private readonly guardFields = false,
   ) {}
 
   private async get(path: string, query?: Record<string, string>): Promise<ZohoResponse> {
@@ -79,7 +82,7 @@ export class ZohoCrmReader implements CrmDealReader {
 
   async getDeal(dealId: string): Promise<DealView | null> {
     if (!ID.test(dealId)) return null;
-    const rows = this.list(await this.get(`/Deals/${dealId}`, { fields: "id,Contact_Name,Product,Product_Related_to,Persian_Form_Link,Created_Time" }));
+    const rows = this.list(await this.get(`/Deals/${dealId}`, { fields: `id,Contact_Name,Product,Product_Related_to,Persian_Form_Link,Created_Time${this.guardFields ? `,${GUARD_DEAL_FIELDS.join(",")}` : ""}` }));
     if (rows.length === 0) return null;
     if (rows.length > 1) throw new CrmReadError("UNAVAILABLE");
     const r = rows[0] as Record<string, unknown>;
@@ -94,6 +97,13 @@ export class ZohoCrmReader implements CrmDealReader {
       productRelatedTo: str(r["Product_Related_to"]),
       persianFormLink: str(r["Persian_Form_Link"]),
       createdAt: str(r["Created_Time"]),
+      ...(this.guardFields
+        ? {
+            englishFormLink: str(r["English_Form_Link"]),
+            remainingPackage: typeof r["Remaining_Pacakge"] === "number" ? (r["Remaining_Pacakge"] as number) : typeof r["Remaining_Pacakge"] === "string" && r["Remaining_Pacakge"].trim() !== "" && Number.isFinite(Number(r["Remaining_Pacakge"])) ? Number(r["Remaining_Pacakge"]) : null,
+            legacyLinkCleared: r["Legacy_Link_Cleared"] === true,
+          }
+        : {}),
     };
   }
 
@@ -126,6 +136,13 @@ export class ZohoCrmReader implements CrmDealReader {
     if (!ID.test(dealId)) throw new CrmReadError("UNAVAILABLE");
     const rows = this.list(await this.get(`/${this.requestsModule}/search`, { criteria: `(Deal:equals:${dealId})`, fields: "id,Form_Completion_Date", per_page: "200" }));
     return rows.some((r) => str(r["Form_Completion_Date"]) !== null);
+  }
+
+  async latestCompletedRequestAt(dealId: string): Promise<string | null> {
+    if (!ID.test(dealId)) throw new CrmReadError("UNAVAILABLE");
+    const rows = this.list(await this.get(`/${this.requestsModule}/search`, { criteria: `(Deal:equals:${dealId})`, fields: "id,Form_Completion_Date", per_page: "200" }));
+    const dates = rows.map((r) => str(r["Form_Completion_Date"])).filter((d): d is string => d !== null).sort();
+    return dates.length > 0 ? (dates[dates.length - 1] as string) : null;
   }
 
   /**
@@ -170,6 +187,7 @@ export class ZohoCrmReader implements CrmDealReader {
   async verifySchema(includeConsultation: boolean): Promise<{ ok: boolean; missing: string[] }> {
     const missing: string[] = [];
     const targets: Array<[string, readonly string[]]> = Object.entries(READER_SCHEMA).map(([m, f]) => [m === "Requests" ? this.requestsModule : m, f]);
+    if (this.guardFields) targets.push(["Deals", GUARD_DEAL_FIELDS]);
     if (includeConsultation) targets.push([CONSULTATION_MODULE, CONSULTATION_SCHEMA]);
     for (const [module, fields] of targets) {
       // Without `type=all` Zoho returns only USED fields: a field that exists but sits on no layout (verified live: Deals.Form_Completion_Date,
@@ -192,7 +210,7 @@ export class ZohoCrmReader implements CrmDealReader {
  * (`SIX2FIT_ZOHO_READER_CLIENT_ID/_CLIENT_SECRET/_REFRESH_TOKEN`); without one the Requests-writer grant is reused and
  * `sharedGrant` is reported by the readiness probe. Same Sandbox guards as the writer (organisation, type, id prefix).
  */
-export function createCrmReader(env: Record<string, string | undefined>, overrides: Partial<ClientDeps> = {}): { reader: ZohoCrmReader; config: CrmConfig; sharedGrant: boolean } {
+export function createCrmReader(env: Record<string, string | undefined>, overrides: Partial<ClientDeps> = {}, guardFields = false): { reader: ZohoCrmReader; config: CrmConfig; sharedGrant: boolean } {
   const get = (k: string) => (env[k] ?? "").trim();
   const dedicated = get("SIX2FIT_ZOHO_READER_REFRESH_TOKEN") !== "";
   const readerEnv = dedicated
@@ -202,5 +220,5 @@ export function createCrmReader(env: Record<string, string | undefined>, overrid
   const fetchImpl = overrides.fetch ?? (globalThis.fetch as unknown as ClientDeps["fetch"] | undefined);
   if (!fetchImpl) throw new StoreError("NOT_CONFIGURED", "crm reader: fetch unavailable", "CRM_NOT_CONFIGURED");
   const deps: ClientDeps = { fetch: fetchImpl, now: overrides.now ?? (() => Date.now()), sleep: overrides.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))) };
-  return { reader: new ZohoCrmReader(new ZohoClient(config, deps), config.orgZgid, config.moduleApiName), config, sharedGrant: !dedicated };
+  return { reader: new ZohoCrmReader(new ZohoClient(config, deps), config.orgZgid, config.moduleApiName, guardFields), config, sharedGrant: !dedicated };
 }

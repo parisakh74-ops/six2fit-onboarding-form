@@ -16,6 +16,12 @@ export type DealView = {
   productRelatedTo: string | null;
   /** Current value of the EXISTING Deal field `Persian_Form_Link` (read only). Lets reuse work without any new storage. */
   persianFormLink?: string | null;
+  /** Current value of the EXISTING Deal field `English_Form_Link` (read only). Read only when the Deal guard is enabled. */
+  englishFormLink?: string | null;
+  /** `Remaining_Pacakge` (sic, the CRM field name). `undefined` = not read; `null` = read and empty. Only read when the Deal guard is enabled. */
+  remainingPackage?: number | null;
+  /** Manager override `Legacy_Link_Cleared` (true = a manager confirmed the legacy link may be ignored). Only read when the Deal guard is enabled. */
+  legacyLinkCleared?: boolean | null;
   /** CRM creation time of the Deal (ISO). Used only to bound the Consultation prefill window. */
   createdAt?: string | null;
 };
@@ -48,6 +54,8 @@ export interface CrmDealReader {
   findContactIdsByPhone?(phone: string): Promise<string[]>;
   /** True when the Deal already has a Request with a completion date (then it is not its first onboarding cycle). */
   dealHasCompletedRequest?(dealId: string): Promise<boolean>;
+  /** Newest `Form_Completion_Date` (ISO) among the Requests of the Deal; `null` = none completed. Used by the Deal guard. */
+  latestCompletedRequestAt?(dealId: string): Promise<string | null>;
 }
 
 export class CrmReadError extends Error {

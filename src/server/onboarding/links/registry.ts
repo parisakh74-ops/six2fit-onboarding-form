@@ -70,6 +70,16 @@ export class FileIssuedLinkStore implements IssuedLinkStore {
     return (await this.top(dealId))?.record ?? null;
   }
 
+  /** Deal ids that have at least one issued link (for the counts-only daily report). */
+  async listDealIds(): Promise<string[]> {
+    try {
+      return (await readdir(this.baseDir)).map((n) => /^deal_(\d{6,25})$/.exec(n)?.[1]).filter((x): x is string => x !== undefined);
+    } catch (e) {
+      if (isErrno(e, "ENOENT")) return [];
+      throw new StoreError("UNAVAILABLE", "registry read failed", "REGISTRY_IO");
+    }
+  }
+
   /** Newest-first history of a Deal (audit; revoked or expired links stay visible). */
   async history(dealId: string): Promise<IssuedLinkRecord[]> {
     const dir = this.dir(dealId);

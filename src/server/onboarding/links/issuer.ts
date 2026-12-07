@@ -15,7 +15,10 @@ export type IssueErrorCode =
   | "ALREADY_SUBMITTED"
   | "SUBMISSION_UNRESOLVED"
   | "CRM_UNAVAILABLE"
-  | "ISSUER_UNAVAILABLE";
+  | "ISSUER_UNAVAILABLE"
+  | "LEGACY_LINK_OUTSTANDING"
+  | "NO_REMAINING_PACKAGE"
+  | "RECENT_COMPLETED_REQUEST";
 
 export type IssueResult =
   | {
@@ -50,6 +53,14 @@ export type IssuerDeps = {
   englishUi?: boolean;
   /** Lifetime of a new link. A PROVISIONAL default (Product decision pending), capped by the token contract. */
   ttlSeconds: number;
+  /**
+   * Launch-minimum Deal guards (D-3 b, c). Absent = off (today's behaviour). When present:
+   *  - `LEGACY_LINK_OUTSTANDING`: the Deal still carries a form link that is not one of ours (legacy Forms link), unless a manager set `Legacy_Link_Cleared`;
+   *  - `NO_REMAINING_PACKAGE`: `Remaining_Pacakge` is empty or <= 0;
+   *  - `RECENT_COMPLETED_REQUEST`: a Request of the Deal was completed within `windowDays`.
+   * A guard fact that cannot be read fails closed (503 `CRM_UNAVAILABLE`).
+   */
+  dealGuard?: { windowDays: number };
   now?: () => number;
   newJti?: () => string;
   log?: (event: string, fields?: Record<string, string | number | boolean>) => void;
@@ -131,6 +142,32 @@ export function createLinkIssuer(deps: IssuerDeps) {
     return run;
   }
 
+
+  /** Deal guards (D-3 b, c). Returns a refusal, or null when the Deal may get a link. Read-only. */
+  async function guardRefusal(deal: DealView, dealId: string): Promise<IssueResult | null> {
+    const g = deps.dealGuard;
+    if (!g) return null;
+    try {
+      const hasForeignLink = [deal.persianFormLink, deal.englishFormLink].some((l) => typeof l === "string" && l.trim() !== "" && !l.trim().startsWith(`${baseUrl}/`) && l.trim() !== baseUrl);
+      if (hasForeignLink && deal.legacyLinkCleared !== true) {
+        log("links.legacy_outstanding");
+        return fail(409, "LEGACY_LINK_OUTSTANDING", "the deal still has a legacy form link; a manager must clear it first");
+      }
+      if (deal.remainingPackage === undefined || !deps.crm.latestCompletedRequestAt) throw new CrmReadError("UNAVAILABLE");
+      if (deal.remainingPackage === null || deal.remainingPackage <= 0) return fail(409, "NO_REMAINING_PACKAGE", "the deal has no remaining package");
+      const completed = await deps.crm.latestCompletedRequestAt(dealId);
+      if (completed) {
+        const t = Date.parse(completed);
+        if (!Number.isFinite(t)) throw new CrmReadError("UNAVAILABLE");
+        if (now() - t < g.windowDays * 86_400_000) return fail(409, "RECENT_COMPLETED_REQUEST", "a request of this deal was completed recently");
+      }
+      return null;
+    } catch (e) {
+      log("links.guard_unavailable", { kind: e instanceof CrmReadError ? e.code : "UNEXPECTED" });
+      return fail(503, "CRM_UNAVAILABLE", "crm could not be read");
+    }
+  }
+
   async function issueOne(dealId: string): Promise<IssueResult> {
 
     let deal: DealView | null;
@@ -165,12 +202,18 @@ export function createLinkIssuer(deps: IssuerDeps) {
           const state = await deps.submissions.statusFor(latest);
           if (state === "submitted") return fail(409, "ALREADY_SUBMITTED", "a link of this deal was already submitted", { jti: latest.jti });
           if (state === "unresolved") return fail(409, "SUBMISSION_UNRESOLVED", "a submission of this deal is unresolved", { jti: latest.jti });
+          const refusal = await guardRefusal(deal, dealId);
+          if (refusal) return refusal;
           const stillMatches = latest.scope === mapping.scope && latest.product_id === deal.productId && latest.entitlements.join(",") === entitlements.join(",");
           const unexpired = latest.exp > Math.floor(now() / 1000) + 60;
           if (unexpired && stillMatches && !(await deps.isRevoked(latest.jti))) {
             log("links.reused");
             return respond("reused", latest);
           }
+        }
+        if (!latest) {
+          const refusal = await guardRefusal(deal, dealId);
+          if (refusal) return refusal;
         }
         const iat = Math.floor(now() / 1000);
         const record: IssuedLinkRecord = {

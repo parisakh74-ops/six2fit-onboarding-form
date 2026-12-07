@@ -5,6 +5,10 @@ import { StoreError } from "../errors";
 import { IdempotencyLedger, type LedgerEntry } from "../ledger";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifyIssuerRequest } from "../links/auth";
 import type { Runtime } from "../http";
+import { ledgerDirOf } from "../crm/factory";
+import { buildDailyLinkReport } from "../links/daily-report";
+import { FileIssuedLinkStore } from "../links/registry";
+import { LedgerSubmissionStatusReader } from "../links/status";
 import { reconcileSubmissions } from "../workdrive/reconcile";
 
 /**
@@ -17,23 +21,27 @@ export const READINESS_PATH = "/api/internal/onboarding-readiness";
 export const RECONCILE_PATH = "/api/internal/onboarding-reconcile";
 /** Continues every due (pending/partial) Notion sync from the verified WorkDrive document. Signed caller; bounded; no customer data in or out. */
 export const NOTION_RECONCILE_PATH = "/api/internal/notion-reconcile";
+/** Daily counts-only report of the issued-link registry (D-3 e). Signed caller; read-only; numbers only. */
+export const LINK_REPORT_PATH = "/api/internal/link-report";
 const HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } as const;
 const MAX_BODY = 64 * 1024;
 const MAX_KEYS = 500;
 const KEY = /^onb[12]_[A-Za-z0-9_-]{6,200}$/;
 
-export type OpsKind = "readiness" | "reconcile" | "notion-reconcile";
+export type OpsKind = "readiness" | "reconcile" | "notion-reconcile" | "link-report";
 export function opsKindOf(request: Request): OpsKind | null {
   if (request.method !== "POST") return null;
   const u = new URL(request.url);
   if (u.pathname === READINESS_PATH) return "readiness";
   if (u.pathname === RECONCILE_PATH) return "reconcile";
   if (u.pathname === NOTION_RECONCILE_PATH) return "notion-reconcile";
+  if (u.pathname === LINK_REPORT_PATH) return "link-report";
   if (u.pathname === "/") {
     const a = u.searchParams.get("six2fit_api");
     if (a === "readiness") return "readiness";
     if (a === "reconcile") return "reconcile";
     if (a === "notion-reconcile") return "notion-reconcile";
+    if (a === "link-report") return "link-report";
   }
   return null;
 }
@@ -49,12 +57,22 @@ export async function handleOps(request: Request, kind: OpsKind, deps: OpsDeps):
   if (Number.isFinite(declared) && declared > MAX_BODY) return plain(413, "PAYLOAD_TOO_LARGE");
   const body = await request.text();
   if (Buffer.byteLength(body, "utf8") > MAX_BODY) return plain(413, "PAYLOAD_TOO_LARGE");
-  const path = kind === "readiness" ? READINESS_PATH : kind === "notion-reconcile" ? NOTION_RECONCILE_PATH : RECONCILE_PATH; // canonical for both spellings
+  const path = kind === "readiness" ? READINESS_PATH : kind === "notion-reconcile" ? NOTION_RECONCILE_PATH : kind === "link-report" ? LINK_REPORT_PATH : RECONCILE_PATH; // canonical for both spellings
   const ok = verifyIssuerRequest(secret, { timestamp: request.headers.get(TIMESTAMP_HEADER), signature: request.headers.get(SIGNATURE_HEADER), method: request.method, path, body }, (deps.now ?? (() => Date.now()))());
   if (!ok) return plain(401, "UNAUTHORIZED");
   const rt = deps.runtime();
   if (!rt) return plain(503, "STAGING_UNAVAILABLE");
   if (kind === "readiness") return Response.json(await runReadiness(rt, deps.env), { status: 200, headers: HEADERS });
+  if (kind === "link-report") {
+    const storageDir = (deps.env["SIX2FIT_STAGING_STORAGE_DIR"] ?? "").trim();
+    if (!storageDir) return plain(503, "LINK_REPORT_NOT_CONFIGURED");
+    try {
+      const report = await buildDailyLinkReport(new FileIssuedLinkStore(join(storageDir, "issued-links")), new LedgerSubmissionStatusReader(new IdempotencyLedger(ledgerDirOf(deps.env, join(storageDir, "onboarding-ledger")))), (deps.now ?? (() => Date.now()))());
+      return Response.json(report, { status: 200, headers: HEADERS });
+    } catch {
+      return plain(503, "LINK_REPORT_UNAVAILABLE");
+    }
+  }
   if (kind === "notion-reconcile") {
     if (!rt.notion) return plain(503, "NOTION_NOT_ENABLED");
     let limit = 20;
