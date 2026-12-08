@@ -14,3 +14,9 @@ describe("success-screen Telegram call to action", () => {
     expect(SUPPORT_TELEGRAM_CTA_TEXT).not.toContain("Six2Fit");
   });
 });
+
+describe("configured support channel", () => {
+  it("is a valid t.me address, so the button is shown", () => {
+    expect(supportTelegramHref()).toBe("https://t.me/six2fit_support");
+  });
+});
