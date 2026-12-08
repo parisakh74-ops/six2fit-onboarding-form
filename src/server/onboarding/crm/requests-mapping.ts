@@ -3,6 +3,7 @@ import { StoreError } from "../errors";
 import type { StoredRef, SubmissionRecord } from "../ports";
 import { docRefFieldProblem } from "./config";
 import { FIELD_DISPOSITION } from "./field-disposition";
+import { OPTS } from "@/lib/onboarding/data";
 
 /**
  * Mapping of a validated Onboarding submission to a Zoho CRM `Requests` record.
@@ -84,6 +85,25 @@ const scale010 = (v: unknown): number | undefined => (typeof v === "number" && N
 const isoDay = (v: unknown): string | undefined => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 const hhmm = (v: unknown): string | undefined => (typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : undefined);
 const codes = (v: unknown): string[] | undefined => (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string") ? (v as string[]) : undefined);
+const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+/** Non-empty parts joined with " - " ("" when nothing is left). */
+const joined = (parts: Array<string | false | undefined>): string => parts.filter((p): p is string => typeof p === "string" && p.trim() !== "").join(" - ");
+const labelled = (label: string, text: string): string | undefined => (text.trim() !== "" ? `${label}: ${text}` : undefined);
+/** Persian option labels of the form (the same text the customer saw), comma-joined; unknown codes are kept as codes. */
+const labels = (key: string, values: string[]): string => {
+  const opts = OPTS[key] ?? [];
+  return values.map((v) => opts.find((o) => o[0] === v)?.[1] ?? v).join("، ");
+};
+
+// Picklist ACTUAL values approved by the PM 2026-12-08 (ONBOARDING-FIELD-DECISIONS-001; added in CA Dev the same day).
+const FOOD_TYPE: Record<string, string> = { any: "No Preference", iranian: "Persian Food", intl: "Western Food" };
+const WORKOUT_DAYS: Record<string, string> = { "3": "3 days", "4": "4 days", "5": "5 days", "6+": "6+ days" };
+const SESSION_HOURS: Record<string, string> = { "1": "1 hour", "1.5": "1.5 hours", "2": "2 hours", "2+": "2+ hours" };
+const EQUIPMENT: Record<string, string> = {
+  none: "Body Weight", dumbbell: "Dumbbell", loop: "Loop Band", band: "Resistance Band", barbell: "Barbell/EZ Barbell",
+  medball: "Medicine Ball", trx: "TRX", bike: "Excercise Bike", treadmill: "Treadmill", kettlebell: "Kettlebell",
+  pullup: "Horizontal Bar", wheel: "Wheel Roller", swiss: "Stability Ball", rope: "Rope", step: "Step", foam: "Foam Roller", bench: "Bench",
+};
 
 const WD_FILE_ID = /^[A-Za-z0-9]{20,64}$/;
 const refError = (code: "DOCUMENT_REF_MISSING" | "DOCUMENT_REF_INVALID" | "DOC_REF_FIELD_CONFLICT" | "DOC_REF_FIELD_INVALID", message: string): never => {
@@ -119,6 +139,8 @@ const MAPPED_TARGETS: ReadonlySet<string> = new Set([
   ...Object.values(FIELD_DISPOSITION).map((v) => v.target).filter((t): t is string => typeof t === "string"),
   ...Object.values(MEASURES),
   "Email", "Sex", "Height_cm", "Current_Weight_Kg", "Goal_Weight", "Goal", "Daily_Activities1", "Smoke", "Alcohol1", "Workout_Location",
+  "Special_Disease_Type_Description", "Hormonal_Medications", "Medication_Type", "Type_Amount_of_Supplements", "Cosmetic_Surgery_Location",
+  "Surgery_Location", "Explain_Pain_in_any_area_of_body",
 ]);
 
 export function buildRequestsRecord(
@@ -241,6 +263,77 @@ export function buildRequestsRecord(
   if (barriers) set("Diet_Barriers", tLong(barriers.join(", ")));
   set("Supplement_Preference", t255(a["NU-21"]));
   set("Nutrition_Notes", tLong(a["NU-22"]));
+
+  // --- PM decisions 2026-12-08 (ONBOARDING-FIELD-DECISIONS-001). Same guards: a value that does not fit is omitted.
+  set("Name_Form", t255(a["ON-01"]));
+  set("Pre_Pregnancy_Weight_Kg", num(a["ON-10"]));
+  const bed = hhmm(a["ON-15.sleep"]);
+  const wake = hhmm(a["ON-15.wake"]);
+  if (bed || wake) set("Sleep", t255(joined([bed && `خواب ${bed}`, wake && `بیداری ${wake}`])));
+  set("Smoking_Type_Frequency", t255(a["ON-19.detail"]));
+  set("Alcohol_Type_Frequency", t255(a["ON-20.detail"]));
+  set("PMS_Notes", tLong(a["ON-21.note"]));
+  if (a["ON-027"] === "yes") set("Referred_by_friends_family", t255(a["ON-027.name"])); // ON-027.phone: never written (D3)
+  set("Relaxed_Arm_circumference", num(a["MS-07.arm_relaxed"]));
+  // health
+  const conditions = codes(a["HL-02"]);
+  if (conditions) {
+    const real = conditions.filter((c) => c !== "none");
+    rec["Disease_Special_Conditions"] = real.length > 0;
+    if (real.length > 0) set("Special_Disease_Type_Description", t255(labels("HL-02", real)));
+  }
+  const meds = codes(a["HL-04"]);
+  if (meds) {
+    const real = meds.filter((m) => m !== "none");
+    rec["Medication"] = real.length > 0;
+    rec["Hormonal_Medications"] = real.includes("hormonal") || real.includes("contraceptive");
+    const named = real.map((m) => joined([str(a[`HL-04.${m}.name`]), str(a[`HL-04.${m}.dose`])])).filter((x) => x !== "");
+    if (named.length > 0) set("Medication_Type", t255(named.join("، ")));
+  }
+  if (typeof a["HL-05"] === "string") rec["Current_Supplements"] = a["HL-05"] !== "no";
+  if (a["HL-05"] === "regular" || a["HL-05"] === "sometimes") {
+    const sup = joined([str(a["HL-05.name"]), str(a["HL-05.dose"]), str(a["HL-05.time"]), str(a["HL-05.reason"])]);
+    if (sup !== "") set("Type_Amount_of_Supplements", t255(sup));
+  }
+  const cosmetic = codes(a["HL-07"]);
+  if (cosmetic) {
+    const real = cosmetic.filter((c) => c !== "none");
+    rec["Cosmetic_Surgery1"] = real.length > 0;
+    if (real.length > 0) set("Cosmetic_Surgery_Location", t255(labels("HL-07", real)));
+  }
+  set("Surgery1", yn(a["HL-08"]));
+  if (a["HL-08"] === "yes") {
+    const surg = joined([str(a["HL-08.area"]), str(a["HL-08.type"]), str(a["HL-08.when"])]);
+    if (surg !== "") set("Surgery_Location", t255(surg));
+  }
+  set("Food_Type_Preferences", FOOD_TYPE[a["NU-05"] as string]);
+  // training
+  if (typeof a["TR-01"] === "string") set("Training_Capability", t255(joined([labels("TR-01", [a["TR-01"]]) || undefined, str(a["TR-02"])])));
+  set("Workouts_week", WORKOUT_DAYS[a["TR-03"] as string]);
+  set("Hours_Session", SESSION_HOURS[a["TR-04"] as string]);
+  const equipment = codes(a["TR-06"]);
+  if (equipment) {
+    const vals = [...new Set(equipment.map((e) => EQUIPMENT[e]).filter((v): v is string => typeof v === "string"))];
+    if (vals.length > 0) rec["Home_Equipment_List"] = vals;
+  }
+  set("Pain_Anywhere_in_Body", yn(a["TR-08"]));
+  if (a["TR-08"] === "yes") {
+    const pain = joined([str(a["TR-08.location"]), str(a["TR-08.onset"]), str(a["TR-08.effect"])]);
+    if (pain !== "") set("Explain_Pain_in_any_area_of_body", t255(pain));
+  }
+  // No free text/textarea slot is left in Requests for a new field: whole labelled segments go to Additional_Remarks,
+  // in priority order, as long as they fit (never cut mid-segment); the complete text stays in the raw snapshot.
+  const segments = [
+    a["TR-07"] === "yes" ? labelled("محدودیت حرکتی", joined([str(a["TR-07.location"]), str(a["TR-07.type"]), str(a["TR-07.clinician"])])) : undefined,
+    labelled("وسیلهٔ دیگر", str(a["TR-06.other_name"]) ?? ""),
+    labelled("نکتهٔ تمرینی", str(a["TR-09"]) ?? ""),
+  ].filter((x): x is string => typeof x === "string");
+  let remarks = "";
+  for (const seg of segments) {
+    const next = remarks === "" ? seg : `${remarks} | ${seg}`;
+    if ([...next].length <= 255) remarks = next;
+  }
+  if (remarks !== "") rec["Additional_Remarks"] = remarks;
   return { record: rec, rawChars };
 }
 

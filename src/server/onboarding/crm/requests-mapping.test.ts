@@ -50,7 +50,7 @@ describe("answer key classification (no answer is silently unclassified)", () =>
 
   it("dynamic key families are classified, unknown keys are not", () => {
     expect(dispositionOf("NU-15.freq.bloat")?.d).toBe("derived");
-    expect(dispositionOf("HL-04.hormonal.dose")?.d).toBe("decision");
+    expect(dispositionOf("HL-04.hormonal.dose")?.d).toBe("derived");
     expect(dispositionOf("XX-99")).toBeUndefined();
     expect(specFor("NU-15.freq.bloat")).toBeDefined();
   });
@@ -186,5 +186,76 @@ describe("deterministic handling of invalid or unsupported values", () => {
 
   it("enabling the new-record flag stays an explicit option", () => {
     expect(buildRequestsRecord(record({}), { ...OPTS, setNewRecordFlag: true }).record["Is_New_Record_Created"]).toBe(true);
+  });
+});
+
+describe("Requests record: PM field decisions 2026-12-08 (ONBOARDING-FIELD-DECISIONS-001)", () => {
+  const FULL: SubmissionRecord["answers"] = {
+    ...RICH,
+    "ON-01": "QA Synthetic Name", "ON-10": 68, "ON-15.sleep": "23:30", "ON-15.wake": "07:00",
+    "ON-19": "yes", "ON-19.detail": "synthetic smoking", "ON-20": "rare", "ON-20.detail": "synthetic alcohol", "ON-21.note": "synthetic PMS note",
+    "ON-027": "yes", "ON-027.name": "synthetic referrer", "ON-027.phone": "+15550000000", "MS-07.arm_relaxed": 30.5,
+    "HL-02": ["thyroid", "lipid"], "HL-04": ["hormonal", "other"], "HL-04.hormonal.name": "med A", "HL-04.hormonal.dose": "1 mg",
+    "HL-04.other.name": "med B", "HL-05": "regular", "HL-05.name": "sup", "HL-05.dose": "2 g", "HL-05.time": "morning", "HL-05.reason": "energy",
+    "HL-07": ["nose"], "HL-08": "yes", "HL-08.area": "knee", "HL-08.type": "arthroscopy", "HL-08.when": "2024",
+    "NU-05": "iranian", "TR-01": "gym", "TR-02": "10 squats", "TR-03": "4", "TR-04": "2+", "TR-06": ["dumbbell", "loop", "bench", "step", "none"],
+    "TR-06.other_name": "synthetic gear", "TR-07": "yes", "TR-07.location": "lower back", "TR-07.type": "disc", "TR-07.clinician": "no deadlifts",
+    "TR-08.location": "shoulder", "TR-08.onset": "2 months", "TR-08.effect": "worse with presses", "TR-09": "synthetic training note",
+  };
+
+  it("writes the approved targets with the approved values", () => {
+    const rec = buildRequestsRecord(record(FULL), OPTS).record;
+    expect(rec).toMatchObject({
+      Name_Form: "QA Synthetic Name", Pre_Pregnancy_Weight_Kg: 68, Sleep: "خواب 23:30 - بیداری 07:00",
+      Smoking_Type_Frequency: "synthetic smoking", Alcohol_Type_Frequency: "synthetic alcohol", PMS_Notes: "synthetic PMS note",
+      Referred_by_friends_family: "synthetic referrer", Relaxed_Arm_circumference: 30.5,
+      Disease_Special_Conditions: true, Special_Disease_Type_Description: "اختلال تیروئید، چربی خون بالا",
+      Medication: true, Hormonal_Medications: true, Medication_Type: "med A - 1 mg، med B",
+      Current_Supplements: true, Type_Amount_of_Supplements: "sup - 2 g - morning - energy",
+      Cosmetic_Surgery1: true, Cosmetic_Surgery_Location: "جراحی بینی", Surgery1: true, Surgery_Location: "knee - arthroscopy - 2024",
+      Food_Type_Preferences: "Persian Food", Workouts_week: "4 days", Hours_Session: "2+ hours",
+      Pain_Anywhere_in_Body: true, Explain_Pain_in_any_area_of_body: "shoulder - 2 months - worse with presses",
+      Additional_Remarks: "محدودیت حرکتی: lower back - disc - no deadlifts | وسیلهٔ دیگر: synthetic gear | نکتهٔ تمرینی: synthetic training note",
+    });
+    expect(String(rec["Training_Capability"])).toMatch(/ - 10 squats$/);
+    expect(rec["Home_Equipment_List"]).toEqual(["Dumbbell", "Loop Band", "Bench", "Step", "Body Weight"]);
+  });
+
+  it("never writes the referrer's phone number (D3) and writes no referrer when the answer is no", () => {
+    const yes = buildRequestsRecord(record(FULL), OPTS).record;
+    expect(JSON.stringify({ ...yes, [OPTS.rawField]: "" })).not.toContain("+15550000000");
+    const no = buildRequestsRecord(record({ ...FULL, "ON-027": "no" }), OPTS).record;
+    expect(no["Referred_by_friends_family"]).toBeUndefined();
+  });
+
+  it("'none' answers give false flags and no description", () => {
+    const rec = buildRequestsRecord(record({ ...RICH, "HL-02": ["none"], "HL-04": ["none"], "HL-05": "no", "HL-07": ["none"], "HL-08": "no", "TR-08": "no" }), OPTS).record;
+    expect(rec).toMatchObject({ Disease_Special_Conditions: false, Medication: false, Hormonal_Medications: false, Current_Supplements: false, Cosmetic_Surgery1: false, Surgery1: false, Pain_Anywhere_in_Body: false });
+    for (const k of ["Special_Disease_Type_Description", "Medication_Type", "Type_Amount_of_Supplements", "Cosmetic_Surgery_Location", "Surgery_Location", "Explain_Pain_in_any_area_of_body"]) expect(rec[k]).toBeUndefined();
+  });
+
+  it("Additional_Remarks keeps whole segments only and stays within 255 characters", () => {
+    const rec = buildRequestsRecord(record({ ...FULL, "TR-06.other_name": "x".repeat(240) }), OPTS).record;
+    const v = String(rec["Additional_Remarks"]);
+    expect([...v].length).toBeLessThanOrEqual(255);
+    expect(v).toContain("محدودیت حرکتی: lower back");
+    expect(v).not.toContain("xxx");
+    expect(v).toContain("نکتهٔ تمرینی: synthetic training note");
+  });
+
+  it("every value written for the full answer set fits the Sandbox metadata, including the new picklist values", () => {
+    const rec = buildRequestsRecord(record(FULL), OPTS).record;
+    for (const [k, v] of Object.entries(rec)) {
+      if (k === OPTS.rawField) continue;
+      const f = fields[k];
+      expect(f, `${k} must exist in the verified metadata`).toBeDefined();
+      if (f!.type === "picklist") expect(f!.picklist_actual_values, `${k}=${String(v)}`).toContain(v);
+      if (f!.type === "multiselectpicklist") for (const x of v as string[]) expect(f!.picklist_actual_values, `${k}=${x}`).toContain(x);
+      if (f!.type === "text" || f!.type === "textarea") expect([...String(v)].length).toBeLessThanOrEqual(f!.length ?? 255);
+    }
+    for (const code of Object.keys({ none: 1, dumbbell: 1, loop: 1, band: 1, barbell: 1, medball: 1, trx: 1, bike: 1, treadmill: 1, kettlebell: 1, pullup: 1, wheel: 1, swiss: 1, rope: 1, step: 1, foam: 1, bench: 1 })) {
+      const r = buildRequestsRecord(record({ ...RICH, "TR-06": [code] }), OPTS).record;
+      expect((r["Home_Equipment_List"] as string[] | undefined)?.length, `equipment code ${code} must map`).toBe(1);
+    }
   });
 });

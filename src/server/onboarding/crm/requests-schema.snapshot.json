@@ -1,5 +1,5 @@
 {
- "source": "Production Zoho CRM Requests field metadata read 2026-10-13 via read-only getFields (26 mapping-relevant fields) PLUS the CA Dev Sandbox (org 850673613) Requests metadata read 2026-10-17 through the Setup API (GET only, 322 fields): the 49 added Sandbox-only fields and Request_Status. The Production module does NOT necessarily lack the Sandbox-only fields: the Production snapshot here is incomplete and must not be used to infer their absence.",
+ "source": "Production Zoho CRM Requests field metadata read 2026-10-13 via read-only getFields (26 mapping-relevant fields) PLUS the CA Dev Sandbox (org 850673613) Requests metadata read 2026-10-17 through the Setup API (GET only, 322 fields): the 49 added Sandbox-only fields and Request_Status. The Production module does NOT necessarily lack the Sandbox-only fields: the Production snapshot here is incomplete and must not be used to infer their absence. PLUS 2026-12-08 CA Dev re-read of the 27 targets approved in ONBOARDING-FIELD-DECISIONS-001 (new picklist values, new field Relaxed_Arm_circumference).",
  "module": "Requests",
  "total_fields": 257,
  "fields": {
@@ -582,6 +582,242 @@
     "Closed",
     "Started"
    ]
+  },
+  "Medication_Type": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Surgery_Location": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Workouts_week": {
+   "type": "picklist",
+   "length": 120,
+   "read_only": false,
+   "formula": false,
+   "unique": false,
+   "picklist_actual_values": [
+    "5 or more",
+    "2 times",
+    "4-5 times",
+    "5+",
+    "3-4 times",
+    "6+ days",
+    "5 days",
+    "4 days",
+    "3 days"
+   ]
+  },
+  "Hours_Session": {
+   "type": "picklist",
+   "length": 120,
+   "read_only": false,
+   "formula": false,
+   "unique": false,
+   "picklist_actual_values": [
+    "As much as necessary",
+    "60 min",
+    "90 min",
+    "120 min",
+    "2+ hours",
+    "2 hours",
+    "1.5 hours",
+    "1 hour"
+   ]
+  },
+  "Food_Type_Preferences": {
+   "type": "picklist",
+   "length": 120,
+   "read_only": false,
+   "formula": false,
+   "unique": false,
+   "picklist_actual_values": [
+    "No Preference",
+    "Persian Food",
+    "Western Food"
+   ]
+  },
+  "Alcohol_Type_Frequency": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Smoking_Type_Frequency": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Type_Amount_of_Supplements": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Cosmetic_Surgery_Location": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Home_Equipment_List": {
+   "type": "multiselectpicklist",
+   "length": 1000,
+   "read_only": false,
+   "formula": false,
+   "unique": false,
+   "picklist_actual_values": [
+    "Body Weight",
+    "Dumbbell",
+    "Stretch Band",
+    "Resistance Band",
+    "Barbell/EZ Barbell",
+    "Medicine Ball",
+    "TRX",
+    "Excercise Bike",
+    "Treadmill",
+    "Kettlebell",
+    "Horizontal Bar",
+    "Wheel Roller",
+    "Stability Ball",
+    "Rope",
+    "Stairmaster/Stair Climber",
+    "Foam Roller",
+    "Step",
+    "Bench",
+    "Loop Band"
+   ]
+  },
+  "Additional_Remarks": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Sleep": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Special_Disease_Type_Description": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Current_Supplements": {
+   "type": "boolean",
+   "length": 5,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Surgery1": {
+   "type": "boolean",
+   "length": 5,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Cosmetic_Surgery1": {
+   "type": "boolean",
+   "length": 5,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Hormonal_Medications": {
+   "type": "boolean",
+   "length": 5,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Pain_Anywhere_in_Body": {
+   "type": "boolean",
+   "length": 5,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Disease_Special_Conditions": {
+   "type": "boolean",
+   "length": 5,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Medication": {
+   "type": "boolean",
+   "length": 5,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Explain_Pain_in_any_area_of_body": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Name_Form": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Referred_by_friends_family": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Training_Capability": {
+   "type": "text",
+   "length": 255,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Pre_Pregnancy_Weight_Kg": {
+   "type": "double",
+   "length": 16,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "PMS_Notes": {
+   "type": "textarea",
+   "length": 32000,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Relaxed_Arm_circumference": {
+   "type": "double",
+   "length": 16,
+   "read_only": false,
+   "formula": false,
+   "unique": false
   }
  },
  "sandbox_verified": {
