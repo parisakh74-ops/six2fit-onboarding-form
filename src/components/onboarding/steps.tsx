@@ -137,7 +137,7 @@ export const STEPS: Step[] = [
             <CheckLine checked={c.a["ON-12.unsure"]} onChange={(v) => c.set("ON-12.unsure", v)}>مطمئن نیستم</CheckLine>
           </Q>
         )}
-        <Q id="ON-027" label="آیا یکی از دوستان یا آشنایان‌تان شما را به Six2Fit معرفی کرده است؟" required error={c.e["ON-027"]}>
+        <Q id="ON-027" label="آیا یکی از دوستان یا آشنایان‌تان شما را به 6toFit معرفی کرده است؟" required error={c.e["ON-027"]}>
           <Choice cols={2} value={c.a["ON-027"]} onChange={(v) => c.set("ON-027", v)} options={o("ON-027")} />
           {c.on("ON-027.phone") && (
             <Sub>
@@ -536,11 +536,11 @@ export const STEPS: Step[] = [
         </Q>
         {c.on("CN-02") && (
           <Q id="CN-02" label="رضایت پردازش دادهٔ سلامت" required error={c.e["CN-02"]}>
-            <CheckLine checked={c.a["CN-02"]} onChange={(v) => c.set("CN-02", v)}>رضایت می‌دهم Six2Fit اطلاعات سلامت من را صرفاً برای طراحی و پیگیری برنامهٔ شخصی‌ام پردازش کند.</CheckLine>
+            <CheckLine checked={c.a["CN-02"]} onChange={(v) => c.set("CN-02", v)}>رضایت می‌دهم 6toFit اطلاعات سلامت من را صرفاً برای طراحی و پیگیری برنامهٔ شخصی‌ام پردازش کند.</CheckLine>
           </Q>
         )}
         <Q id="CN-03" label="شرایط و ضوابط" required error={c.e["CN-03"]}>
-          <CheckLine checked={c.a["CN-03"]} onChange={(v) => c.set("CN-03", v)}>شرایط و ضوابط Six2Fit را مطالعه کرده‌ام و می‌پذیرم.</CheckLine>
+          <CheckLine checked={c.a["CN-03"]} onChange={(v) => c.set("CN-03", v)}>شرایط و ضوابط 6toFit را مطالعه کرده‌ام و می‌پذیرم.</CheckLine>
         </Q>
       </>
     ),

@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check } from "lucide-react";
-import { Card, Logo, PrimaryButton, GhostButton, Spinner, Notice, StepProgress } from "@/components/onboarding/shell";
+import { Check, Send } from "lucide-react";
+import { Card, Logo, PrimaryButton, PrimaryLink, GhostButton, Spinner, Notice, StepProgress } from "@/components/onboarding/shell";
 import { z } from "zod";
 import { STEPS, validate, type Ctx } from "@/components/onboarding/steps";
 import { LABELS, OPTS, formatValue, isActive, type Answers, type Scope } from "@/lib/onboarding/data";
 import { loadBootstrap, submitOnboarding, type OnboardingBootstrap } from "@/lib/onboarding/integration";
 import { isFileMeta } from "@/lib/onboarding/files";
+import { SUPPORT_TELEGRAM_CTA_TEXT, supportTelegramHref } from "@/lib/onboarding/support";
 import { clearDraft, loadDraft, purgeDrafts, saveDraft } from "@/lib/onboarding/draft";
 import { handleOnboardingBootstrap } from "./api/onboarding/bootstrap";
 import { handleOnboardingSubmission } from "./api/onboarding/submit";
@@ -24,10 +25,10 @@ export const Route = createFileRoute("/")({
   validateSearch: z.object({ scope: z.enum(["Diet", "Training", "Combo", "CIP"]).optional() }),
   head: () => ({
     meta: [
-      { title: "تکمیل اطلاعات برنامه | Six2Fit" },
-      { name: "description", content: "فرم چندمرحله‌ای تکمیل اطلاعات برای ساخت برنامهٔ شخصی‌سازی‌شدهٔ تغذیه و تمرین Six2Fit." },
-      { property: "og:title", content: "تکمیل اطلاعات برنامه | Six2Fit" },
-      { property: "og:description", content: "اطلاعات خود را تکمیل کنید تا برنامهٔ شخصی‌سازی‌شدهٔ Six2Fit آماده شود." },
+      { title: "تکمیل اطلاعات برنامه | 6toFit" },
+      { name: "description", content: "فرم چندمرحله‌ای تکمیل اطلاعات برای ساخت برنامهٔ شخصی‌سازی‌شدهٔ تغذیه و تمرین 6toFit." },
+      { property: "og:title", content: "تکمیل اطلاعات برنامه | 6toFit" },
+      { property: "og:description", content: "اطلاعات خود را تکمیل کنید تا برنامهٔ شخصی‌سازی‌شدهٔ 6toFit آماده شود." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -269,6 +270,7 @@ function Review({ steps, a, prefill, on, ver, edit }: { steps: typeof STEPS; a: 
 }
 
 function Success({ payload }: { payload: any }) {
+  const telegramHref = supportTelegramHref();
   return (
     <Card className="space-y-6 text-center animate-in fade-in duration-300">
       <div className="mx-auto mb-5 grid size-12 place-items-center rounded-2xl bg-brand-soft text-brand">
@@ -276,8 +278,17 @@ function Success({ payload }: { payload: any }) {
       </div>
       <div>
         <h1 className="text-xl font-bold sm:text-2xl">اطلاعات شما با موفقیت ثبت شد</h1>
-        <p className="mx-auto mt-3 max-w-[520px] text-[15px] leading-8 text-muted-foreground">تیم Six2Fit برنامهٔ شخصی‌سازی‌شدهٔ شما را آماده می‌کند و به‌زودی از طریق ایمیل و پیامک خبرتان می‌کنیم.</p>
+        <p className="mx-auto mt-3 max-w-[520px] text-[15px] leading-8 text-muted-foreground">تیم 6toFit برنامهٔ شخصی‌سازی‌شدهٔ شما را آماده می‌کند و به‌زودی از طریق ایمیل و پیامک خبرتان می‌کنیم.</p>
       </div>
+      {telegramHref && (
+        <div className="space-y-3">
+          <p className="mx-auto max-w-[520px] text-[15px] font-semibold leading-8">{SUPPORT_TELEGRAM_CTA_TEXT}</p>
+          <PrimaryLink href={telegramHref} className="w-full sm:w-auto">
+            <Send className="size-5" aria-hidden="true" />
+            پیام در تلگرام
+          </PrimaryLink>
+        </div>
+      )}
       {import.meta.env.DEV && (
         <details className="q-card text-start">
           <summary className="cursor-pointer text-sm font-semibold">دادهٔ ارسال‌شده (JSON — فقط در توسعه)</summary>

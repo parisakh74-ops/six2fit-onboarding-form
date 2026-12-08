@@ -99,6 +99,21 @@ export function PrimaryButton({
   );
 }
 
+/** External link styled as the primary button (opens in a new tab, no referrer/opener). */
+export function PrimaryLink({
+  className,
+  ...rest
+}: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return (
+    <a
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(btnBase, "bg-brand text-brand-foreground shadow-sm hover:bg-brand-strong", className)}
+      {...rest}
+    />
+  );
+}
+
 export function GhostButton({
   className,
   ...rest
