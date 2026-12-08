@@ -89,8 +89,8 @@ describe("multi-file rehearsal (mocks)", () => {
     expect(await res.json()).toMatchObject({ status: "completed", deduplicated: false });
 
     const folderItems = items(w.wd, key);
-    expect(folderItems).toHaveLength(8);
-    expect(new Set(folderItems.map((i) => i.name)).size).toBe(8); // every item exactly once
+    expect(folderItems).toHaveLength(9); // 7 files + document + onboarding-form.pdf
+    expect(new Set(folderItems.map((i) => i.name)).size).toBe(9); // every item exactly once
     expect(folderItems.filter((i) => i.name === DOCUMENT_NAME)).toHaveLength(1);
     const doc = JSON.parse(new TextDecoder().decode(await w.wd.download((folderItems.find((i) => i.name === DOCUMENT_NAME) as { id: string }).id))) as { files: Array<{ key: string; name: string; type: string; size: number; sha256: string; ref: string }>; unique_form_key: string };
     expect(doc.unique_form_key).toBe(key);
@@ -128,11 +128,11 @@ describe("multi-file rehearsal (mocks)", () => {
     changed["MS-05.back"] = { ...changed["MS-05.back"]!, bytes: changed["MS-05.back"]!.bytes.map((b, i) => (i === 100 ? b ^ 1 : b)) };
     expect((await submit(w, token, sid, { files: changed })).status).toBe(409);
     expect(w.wd.calls.upload).toBe(uploads);
-    expect(items(w.wd, key)).toHaveLength(8);
+    expect(items(w.wd, key)).toHaveLength(9);
     expect(posts(w.zoho)).toBe(1);
   });
 
-  it("C: the 4th of 7 uploads is refused (definite) -> 503, no CRM write, 3 files kept; the retry resumes: 8 items, no renamed duplicates, exactly one Request", async () => {
+  it("C: the 4th of 7 uploads is refused (definite) -> 503, no CRM write, 3 files kept; the retry resumes: 9 items (with the PDF), no renamed duplicates, exactly one Request", async () => {
     const w = world();
     w.wd.inject({ op: "upload", nth: 4, status: 503, applied: false });
     const token = link("s2ftestmultifileC1xx");
@@ -144,9 +144,9 @@ describe("multi-file rehearsal (mocks)", () => {
     const uploadsBefore = w.wd.calls.upload;
     expect((await submit(w, token, sid)).status).toBe(200);
     const done = items(w.wd, key);
-    expect(done).toHaveLength(8);
+    expect(done).toHaveLength(9);
     expect(done.some((i) => /\d{2}-\d{2}-\d{4}/.test(i.name))).toBe(false);
-    expect(w.wd.calls.upload - uploadsBefore).toBe(5); // 4 remaining files + the document: the 3 stored files were NOT uploaded again
+    expect(w.wd.calls.upload - uploadsBefore).toBe(6); // 4 remaining files + the document + the PDF: the 3 stored files were NOT uploaded again
     expect(posts(w.zoho)).toBe(1);
   });
 
@@ -160,8 +160,8 @@ describe("multi-file rehearsal (mocks)", () => {
     expect([200, 503]).toContain(first.status);
     if (first.status === 503) expect((await submit(w, token, sid)).status).toBe(200);
     const done = items(w.wd, key);
-    expect(done).toHaveLength(8);
-    expect(new Set(done.map((i) => i.name)).size).toBe(8);
+    expect(done).toHaveLength(9);
+    expect(new Set(done.map((i) => i.name)).size).toBe(9);
     expect(posts(w.zoho)).toBe(1);
   });
 });

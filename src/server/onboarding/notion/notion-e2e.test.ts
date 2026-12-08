@@ -82,7 +82,7 @@ describe("Notion sync inside the real submission pipeline (mocks)", () => {
     expect(posts(w.zoho)).toBe(1);
     const folder = w.wd.all(ROOT_ID).filter((i) => i.kind === "folder");
     expect(folder).toHaveLength(1);
-    expect(w.wd.all((folder[0] as { id: string }).id)).toHaveLength(8); // 7 files + submission.v1.json, unchanged
+    expect(w.wd.all((folder[0] as { id: string }).id)).toHaveLength(9); // 7 files + submission.v1.json + onboarding-form.pdf
     const files = syntheticFiles();
     const page = w.notion.pages[0]!;
     for (const [k, prop] of Object.entries(FILE_PROPERTY)) {

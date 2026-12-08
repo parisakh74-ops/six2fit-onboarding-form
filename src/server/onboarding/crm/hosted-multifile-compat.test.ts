@@ -67,7 +67,7 @@ describe("hosted smoke-test request against the real server logic (mocks)", () =
     expect(await res.json()).toMatchObject({ status: "completed", deduplicated: false });
     const folder = w.wd.all(ROOT_ID).filter((i) => i.kind === "folder" && i.name === m.formKey);
     expect(folder).toHaveLength(1);
-    expect(w.wd.all((folder[0] as { id: string }).id)).toHaveLength(8);
+    expect(w.wd.all((folder[0] as { id: string }).id)).toHaveLength(9); // 7 files + submission.v1.json + onboarding-form.pdf
     expect(posts(w.zoho)).toBe(1);
 
     const uploads = w.wd.calls.upload;

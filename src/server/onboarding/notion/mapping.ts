@@ -126,7 +126,8 @@ export function legacyZohoDate(iso: string): string {
   return new Date(t).toISOString().replace("Z", "+00:00");
 }
 
-const labelOf = (key: string): string => {
+/** Persian label of an answer key, including the dynamic NU-15 frequency and HL-04 name/dose keys (also used by the submission PDF). */
+export const labelOf = (key: string): string => {
   if (LABELS[key]) return LABELS[key];
   let m = /^NU-15\.freq\.([a-z]+)$/.exec(key);
   if (m) return `تکرار ${optLabel("NU-15", m[1])}`;

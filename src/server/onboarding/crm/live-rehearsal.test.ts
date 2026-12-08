@@ -99,7 +99,8 @@ describe("rehearsal of the live sequence (mocks)", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ status: "completed", deduplicated: false });
     const items = folderItems(w.wd, key);
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3); // file + submission.v1.json + onboarding-form.pdf
+    expect(items.some((i) => i.name === "onboarding-form.pdf")).toBe(true);
     const fileItem = items.find((i) => i.name.startsWith("MS-05.front-") && i.name.endsWith(".jpg"));
     expect(fileItem?.size).toBe(file.length);
     expect(items.some((i) => i.name === DOCUMENT_NAME)).toBe(true);
@@ -114,10 +115,10 @@ describe("rehearsal of the live sequence (mocks)", () => {
     expect(conflict.status).toBe(409);
     expect(w.wd.calls.upload).toBe(uploads);
     expect(posts(w.zoho)).toBe(1);
-    expect(folderItems(w.wd, key)).toHaveLength(2);
+    expect(folderItems(w.wd, key)).toHaveLength(3);
   });
 
-  it("C: an injected WorkDrive failure at the document upload gives 503 with no CRM write; the retry resumes with exactly two items and one Request", async () => {
+  it("C: an injected WorkDrive failure at the document upload gives 503 with no CRM write; the retry resumes with exactly three items (file, document, PDF) and one Request", async () => {
     const w = world();
     w.wd.inject({ op: "upload", nth: 2, status: 503, applied: false });
     const token = link("s2ftestmvht1bepC1");
@@ -130,7 +131,8 @@ describe("rehearsal of the live sequence (mocks)", () => {
     const second = await handleSubmit(buildSubmitRequest({ token, submissionId: sid, answers: syntheticAnswers(), file: syntheticFile() }), { runtime: () => w.rt });
     expect(second.status).toBe(200);
     const items = folderItems(w.wd, key);
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3); // file + submission.v1.json + onboarding-form.pdf
+    expect(items.some((i) => i.name === "onboarding-form.pdf")).toBe(true);
     expect(items.some((i) => /\d{2}-\d{2}-\d{4}/.test(i.name))).toBe(false);
     expect(posts(w.zoho)).toBe(1);
   });

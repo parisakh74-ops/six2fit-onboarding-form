@@ -166,7 +166,7 @@ describe("T09 reconciliation", () => {
     expect(byKey["onb2_6223361000127220099_orphanlink0123456789"]).toBe("orphan_workdrive");
     expect(json["ledger"]["by_state"]).toMatchObject({ created: 1, needs_review: 1 });
     expect(json["ledger"]["needs_attention"]).toEqual([expect.objectContaining({ key: "onb2_6223361000127220055_stuck0123456789abc", state: "needs_review", code: "UNRESOLVED_OUTCOME" })]);
-    expect(w.wd.calls.upload).toBe(2); // only the submission's own writes (file + document): reconciliation added none
+    expect(w.wd.calls.upload).toBe(3); // only the submission's own writes (file + document + PDF): reconciliation added none
   });
 
   it("validates the key list (shape, size) and does not run for a malformed request", async () => {

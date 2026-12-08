@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { PDF_NAME, buildSubmissionPdf } from "../pdf/submission-pdf";
 import { StoreError } from "../errors";
 import { IdempotencyLedger, LedgerOnboardingStore } from "../ledger";
 import type { FileSink, OnboardingStore } from "../ports";
@@ -75,7 +76,13 @@ export function createCrmRuntime(env: Record<string, string | undefined>, storag
     );
     api = new HttpWorkDriveApi({ fetch: fetchImpl as never, accessToken: () => tokens.accessToken(), invalidateToken: (t) => tokens.invalidate(t), baseUrl: wd.apiBase, timeoutMs: wd.timeoutMs });
   }
-  const storage = new WorkDriveSubmissionStorage(api, { rootFolderId: wd.rootFolderId, rootFolderName: wd.rootFolderName, deadlineMs: wd.stagingDeadlineMs, now });
+  const storage = new WorkDriveSubmissionStorage(api, {
+    rootFolderId: wd.rootFolderId,
+    rootFolderName: wd.rootFolderName,
+    deadlineMs: wd.stagingDeadlineMs,
+    now,
+    readableCopy: { name: PDF_NAME, build: buildSubmissionPdf },
+  });
 
   // Lease consistency (T08): a ledger claim must outlive the slowest legitimate staging or CRM window, otherwise a second
   // worker could take over while the first is still writing.

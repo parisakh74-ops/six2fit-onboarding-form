@@ -24,6 +24,12 @@ export type WorkDriveStorageConfig = {
    */
   deadlineMs?: number;
   now?: () => number;
+  /**
+   * Optional human-readable copy (the submission PDF) stored next to the canonical document under `name`. Best effort and
+   * derived: written only after the canonical document is verified, never overwritten or duplicated (an existing item is
+   * kept), never read back, and a failure is logged without failing the submission.
+   */
+  readableCopy?: { name: string; build: (record: SubmissionRecord) => Promise<Uint8Array> };
 };
 
 export type StagedSubmission = { folderId: string; documentRef: string; files: StoredFile[] };
@@ -283,8 +289,27 @@ export class WorkDriveSubmissionStorage {
 
     checkpoint();
     const documentRef = await this.putDocument(folderId, record, files);
+    await this.putReadableCopy(folderId, record, () => this.config.deadlineMs !== undefined && clock() - startedAt > this.config.deadlineMs);
     this.log("workdrive.staged", { files: files.length });
     return { folderId, documentRef, files };
+  }
+
+  /** Best effort (see `readableCopy`): never throws, never overwrites, skipped when the staging budget is already spent. */
+  private async putReadableCopy(folderId: string, record: SubmissionRecord, overBudget: () => boolean): Promise<void> {
+    const copy = this.config.readableCopy;
+    if (!copy) return;
+    try {
+      if (overBudget()) {
+        this.log("workdrive.readable_copy_skipped", { reason: "deadline" });
+        return;
+      }
+      if ((await this.candidates(folderId, copy.name)).length > 0) return; // an earlier attempt stored it: keep it
+      const bytes = await copy.build(record);
+      await this.api.upload(folderId, copy.name, bytes);
+      this.log("workdrive.readable_copy_stored", { bytes: bytes.length });
+    } catch (e) {
+      this.log("workdrive.readable_copy_failed", { code: e instanceof WdHttpError ? `HTTP_${e.status}` : "BUILD_OR_UNKNOWN" });
+    }
   }
 
   private async findOrCreateFolder(name: string): Promise<string> {

@@ -65,14 +65,15 @@ class FakeCrm implements CrmWriter {
 
 const ANSWERS = validAnswers("Combo", { "MS-04": undefined, "MS-04.ack": undefined, "MS-07.neck": undefined, "MS-07.shoulder": undefined, "MS-07.chest": undefined, "MS-07.arm_relaxed": undefined, "MS-07.arm_flexed": undefined, "MS-07.thigh": undefined, "MS-07.calf": undefined, "MS-07.wrist": undefined });
 
-function world(wd = new MockWorkDrive()) {
+type ReadableCopy = { name: string; build: (r: SubmissionRecord) => Promise<Uint8Array> };
+function world(wd = new MockWorkDrive(), readableCopy?: ReadableCopy, log?: (event: string) => void) {
   const clock = { t: NOW_MS };
   const sleep = async (ms: number) => {
     clock.t += ms;
     await new Promise((r) => setTimeout(r, 1));
   };
   const crm = new FakeCrm();
-  const storage = () => new WorkDriveSubmissionStorage(wd, { rootFolderId: wd.rootId, rootFolderName: ROOT_NAME });
+  const storage = () => new WorkDriveSubmissionStorage(wd, { rootFolderId: wd.rootId, rootFolderName: ROOT_NAME, ...(readableCopy ? { readableCopy } : {}) }, log);
   /** A separate "worker": own service/store/storage objects; shares only the ledger directory, WorkDrive and the CRM. */
   const worker = () => {
     const store = new LedgerOnboardingStore(new WorkDriveStagingWriter(crm, storage()), new IdempotencyLedger(join(dir, "ledger")), { now: () => clock.t, sleep, waitMs: 1_000_000_000 });
@@ -461,5 +462,49 @@ describe("HttpWorkDriveApi (fixtures only, no network)", () => {
     const form = seen[0]?.body as FormData;
     expect(form.get("override-name-exist")).toBe("false");
     expect(form.get("parent_id")).toBe("p1");
+  });
+});
+
+describe("WorkDrive staging: readable copy (submission PDF)", () => {
+  const PDF = "onboarding-form.pdf";
+  const pdfBytes = new TextEncoder().encode("%PDF-1.3 synthetic");
+
+  it("is stored next to the canonical document, once, and an identical retry adds nothing", async () => {
+    let builds = 0;
+    const w = world(new MockWorkDrive(), { name: PDF, build: async () => ((builds += 1), pdfBytes) });
+    expect((await w.worker().submit(input())).status).toBe(200);
+    expect(filesIn(w.wd).map((i) => i.name)).toContain(PDF);
+    expect(filesIn(w.wd).map((i) => i.name)).toContain(DOCUMENT_NAME);
+    expect(w.wd.uploadLog[w.wd.uploadLog.length - 1]).toBe(PDF); // only after the canonical document
+    await w.worker().submit(input({ submissionId: retryId }));
+    expect(filesIn(w.wd).filter((i) => i.name === PDF)).toHaveLength(1);
+    expect(builds).toBe(1);
+  });
+
+  it("a failing build never fails the submission (logged, CRM still created)", async () => {
+    const events: string[] = [];
+    const w = world(new MockWorkDrive(), { name: PDF, build: async () => { throw new Error("boom"); } }, (e) => events.push(e));
+    expect((await w.worker().submit(input())).status).toBe(200);
+    expect(w.crm.creates).toBe(1);
+    expect(filesIn(w.wd).map((i) => i.name)).not.toContain(PDF);
+    expect(events).toContain("workdrive.readable_copy_failed");
+  });
+
+  it("a failing upload of the copy never fails the submission", async () => {
+    const wd2 = new MockWorkDrive();
+    wd2.inject({ op: "upload", nth: 4, status: 500, applied: false }); // 2 photos + document, then the PDF
+    const w2 = world(wd2, { name: PDF, build: async () => pdfBytes });
+    expect((await w2.worker().submit(input())).status).toBe(200);
+    expect(w2.crm.creates).toBe(1);
+  });
+
+  it("an existing copy from an earlier attempt is kept, never overwritten", async () => {
+    let builds = 0;
+    const w = world(new MockWorkDrive(), { name: PDF, build: async () => ((builds += 1), pdfBytes) });
+    const folder = w.wd.plant(w.wd.rootId, UKEY, "folder");
+    w.wd.plant(folder.id, PDF, "file", new TextEncoder().encode("%PDF earlier"));
+    expect((await w.worker().submit(input())).status).toBe(200);
+    expect(w.wd.all(folder.id).filter((i) => i.name === PDF)).toHaveLength(1);
+    expect(builds).toBe(0);
   });
 });
