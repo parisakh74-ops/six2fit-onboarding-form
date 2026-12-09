@@ -141,11 +141,20 @@ describe("mapping", () => {
     const text = "ا".repeat(4500) + "😀" + "ب".repeat(1999);
     const chunks = richText(text);
     expect(chunks.length).toBe(4);
-    expect(chunks.every((c) => Array.from(c.text.content).length <= 2000)).toBe(true);
+    expect(chunks.every((c) => c.text.content.length <= 2000)).toBe(true); // UTF-16 units, as Notion counts them
     expect(chunks.map((c) => c.text.content).join("")).toBe(text);
     const { submission } = typed({ "NU-04": "غ".repeat(2000), "NU-22": "ن".repeat(2000), "NU-16": "ت".repeat(2000) });
     const out = buildNotionPayload(submission);
     expect(((out.properties as any)[NP.supplementary].rich_text as unknown[]).length).toBeGreaterThan(2);
+  });
+
+  it("a chunk never exceeds 2000 UTF-16 units when it holds a flag emoji (2026-12-09 Staging 400 validation_error)", () => {
+    const text = "ON-06.iso | کشور کد تماس: 🇮🇷 ایران (Iran)\n" + "ن".repeat(2500);
+    const chunks = richText(text).map((c) => c.text.content);
+    expect(chunks.every((c) => c.length <= 2000)).toBe(true);
+    expect(chunks.join("")).toBe(text);
+    expect(chunks.every((c) => !/[\uD800-\uDBFF]$/.test(c))).toBe(true); // never split inside a surrogate pair
+    expect(richText("")).toEqual([]);
   });
 
   it("file targets: seven distinct properties, deterministic names without customer data", () => {

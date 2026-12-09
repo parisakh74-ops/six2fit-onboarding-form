@@ -97,11 +97,22 @@ export type NotionPayload = {
   represented: string[];
 };
 
-/** Splits at code-point boundaries into <=2000-character elements; concatenating them gives back the exact text. */
+/**
+ * Splits into elements of at most 2000 UTF-16 code units (Notion measures `text.content` in JavaScript string length, so a
+ * character outside the BMP, e.g. a flag emoji, counts twice), never inside a surrogate pair; concatenating the elements gives
+ * back the exact text. (2026-12-09: a 2000-code-point chunk holding the country flag was 2002 units -> Notion 400 validation_error.)
+ */
 export function richText(text: string): Array<{ type: "text"; text: { content: string } }> {
-  const cps = Array.from(text);
   const out: Array<{ type: "text"; text: { content: string } }> = [];
-  for (let i = 0; i < cps.length; i += RICH_TEXT_CHUNK) out.push({ type: "text", text: { content: cps.slice(i, i + RICH_TEXT_CHUNK).join("") } });
+  let chunk = "";
+  for (const cp of text) {
+    if (chunk.length + cp.length > RICH_TEXT_CHUNK) {
+      out.push({ type: "text", text: { content: chunk } });
+      chunk = "";
+    }
+    chunk += cp;
+  }
+  if (chunk) out.push({ type: "text", text: { content: chunk } });
   if (out.length > MAX_RICH_TEXT_ELEMENTS) throw new Error("NOTION_TEXT_TOO_LONG");
   return out;
 }
