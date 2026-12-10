@@ -70,6 +70,19 @@ const world = (extra: Record<string, string> = {}, resolveFitness?: (dealId: str
 };
 const posts = (z: MockZoho) => z.requests.filter((r) => r.method === "POST" && r.path === "/crm/v8/Requests").length;
 const submit = (rt: Runtime, stamp: string) => handleSubmit(hostedMultiFileRequest({ secret: SECRET, dealId: DEAL, stamp, nowSeconds: Math.floor(Date.now() / 1000) }).request, { runtime: () => rt });
+/** Every file property holds ONE external link to that very file in the submission's WorkDrive folder; nothing is uploaded to Notion. */
+const expectWorkDriveLinks = (w: ReturnType<typeof world>, pageId: string) => {
+  const folder = w.wd.all(ROOT_ID).find((i) => i.kind === "folder");
+  const inFolder = new Map(w.wd.all((folder as { id: string }).id).map((i) => [i.id, i]));
+  for (const [k, prop] of Object.entries(FILE_PROPERTY)) {
+    const att = w.notion.attached(pageId, prop);
+    expect(att, k).toHaveLength(1);
+    const id = /^https:\/\/workdrive\.zoho\.com\/file\/([A-Za-z0-9]+)$/.exec(att[0]!.url ?? "")?.[1] ?? "";
+    expect(inFolder.get(id)?.name.startsWith(`${k}-`), k).toBe(true);
+    expect(att[0]!.sha, k).toBeUndefined();
+  }
+  expect(w.notion.calls.createFileUpload).toBe(0);
+};
 const pageComplete = (n: MockNotion) => n.pages.length === 1 && n.pages[0]!.properties[NP.status]?.select?.name === "Complete";
 
 describe("Notion sync inside the real submission pipeline (mocks)", () => {
@@ -83,13 +96,8 @@ describe("Notion sync inside the real submission pipeline (mocks)", () => {
     const folder = w.wd.all(ROOT_ID).filter((i) => i.kind === "folder");
     expect(folder).toHaveLength(1);
     expect(w.wd.all((folder[0] as { id: string }).id)).toHaveLength(9); // 7 files + submission.v1.json + onboarding-form.pdf
-    const files = syntheticFiles();
     const page = w.notion.pages[0]!;
-    for (const [k, prop] of Object.entries(FILE_PROPERTY)) {
-      const att = w.notion.attached(page.id, prop);
-      expect(att, k).toHaveLength(1);
-      expect(att[0]!.sha).toBe(sha256Hex(files[k]!.bytes));
-    }
+    expectWorkDriveLinks(w, page.id);
     expect(page.properties[NP.link]?.url).toMatch(/^https:\/\/workdrive\.zoho\.com\/folder\//);
     expect(page.properties[NP.supplementary].rich_text.length).toBeGreaterThan(0);
   });
@@ -132,15 +140,14 @@ describe("Notion sync inside the real submission pipeline (mocks)", () => {
     const out = await w.rt.notion!.reconcile();
     expect(out.map((o) => o.outcome.status)).toEqual(["complete"]);
     expect(w.notion.pages).toHaveLength(1);
-    const files = syntheticFiles();
-    for (const [k, prop] of Object.entries(FILE_PROPERTY)) expect(w.notion.attached(w.notion.pages[0]!.id, prop)[0]?.sha, k).toBe(sha256Hex(files[k]!.bytes));
+    expectWorkDriveLinks(w, w.notion.pages[0]!.id);
     expect(posts(w.zoho)).toBe(1);
     expect(await w.rt.notion!.reconcile()).toEqual([]); // nothing left to do
   });
 
-  it("a half-finished upload is repaired by reconciliation without a second page or re-attached files", async () => {
+  it("a half-finished file attach is repaired by reconciliation without a second page or re-attached files", async () => {
     const w = world();
-    w.notion.faults.push({ op: "sendFileUpload", after: 3, times: 99, error: new NotionHttpError(503, "service_unavailable") });
+    w.notion.faults.push({ op: "updatePage", after: 5, times: 1, error: new NotionHttpError(503, "service_unavailable") });
     await submit(w.rt, "n4");
     await vi.waitFor(async () => expect((await w.rt.notion!.ledger.read(hostedKey("n4")))?.state).toBe("partial"), { timeout: 3000 });
     expect(w.notion.pages[0]!.properties[NP.status].select.name).toBe("Partial");
@@ -148,7 +155,7 @@ describe("Notion sync inside the real submission pipeline (mocks)", () => {
     clockMs += 20 * 60_000;
     expect((await w.rt.notion!.reconcile()).map((o) => o.outcome.status)).toEqual(["complete"]);
     expect(w.notion.pages).toHaveLength(1);
-    for (const prop of Object.values(FILE_PROPERTY)) expect(w.notion.attached(w.notion.pages[0]!.id, prop)).toHaveLength(1);
+    expectWorkDriveLinks(w, w.notion.pages[0]!.id);
     expect(posts(w.zoho)).toBe(1);
   });
 
@@ -196,8 +203,7 @@ describe("durable pending + reconciliation through the existing operations path"
     const r = await opsCall(w.rt);
     expect(r).toEqual({ status: 200, json: { processed: 1, complete: 1, partial: 0, pending: 0, blocked: 0, busy: 0, codes: [] } });
     expect(w.notion.pages).toHaveLength(1);
-    const files = syntheticFiles();
-    for (const [k, prop] of Object.entries(FILE_PROPERTY)) expect(w.notion.attached(w.notion.pages[0]!.id, prop)[0]?.sha, k).toBe(sha256Hex(files[k]!.bytes));
+    expectWorkDriveLinks(w, w.notion.pages[0]!.id);
     expect((await opsCall(w.rt)).json["processed"]).toBe(0); // idempotent: nothing is due any more
     expect(posts(w.zoho)).toBe(1);
   });
@@ -219,7 +225,7 @@ describe("durable pending + reconciliation through the existing operations path"
   it("a Notion outage during reconcile leaves a partial/pending entry (never a duplicate); the next ops run finishes it", async () => {
     const w = world({ SIX2FIT_NOTION_INLINE_BUDGET_MS: "0" });
     await submit(w.rt, "d3");
-    w.notion.faults.push({ op: "sendFileUpload", after: 2, times: 99, error: new NotionHttpError(503, "service_unavailable") });
+    w.notion.faults.push({ op: "updatePage", after: 4, times: 99, error: new NotionHttpError(503, "service_unavailable") });
     const r1 = await opsCall(w.rt);
     expect(r1.json).toMatchObject({ processed: 1, partial: 1, complete: 0 });
     expect(r1.json["codes"]).toEqual(["http_503_service_unavailable"]);
@@ -228,7 +234,7 @@ describe("durable pending + reconciliation through the existing operations path"
     clockMs += 20 * 60_000;
     expect((await opsCall(w.rt)).json).toMatchObject({ processed: 1, complete: 1 });
     expect(w.notion.pages).toHaveLength(1);
-    for (const prop of Object.values(FILE_PROPERTY)) expect(w.notion.attached(w.notion.pages[0]!.id, prop)).toHaveLength(1);
+    expectWorkDriveLinks(w, w.notion.pages[0]!.id);
     expect(posts(w.zoho)).toBe(1);
   });
 

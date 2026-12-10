@@ -8,7 +8,19 @@ type Log = (event: string, fields?: Record<string, string | number | boolean>) =
 /** Where the bytes of a submission's files come from: the request memory (first attempt) or WorkDrive (reconciliation). */
 export interface FileSource {
   fileBytes(key: string): Promise<Uint8Array>;
+  /**
+   * Private WorkDrive link of the stored file (`https://workdrive.zoho.com/file/<id>`). When the source offers it, the Notion file
+   * property gets this link (an external file) instead of an uploaded copy: the photos stay only in WorkDrive (PM decision 2026-12-09).
+   * `null` = not known yet -> retried later, never replaced by an upload.
+   */
+  fileLink?(key: string): string | null;
 }
+
+/** `wd:<id>` (the stored file reference) -> private WorkDrive file link; anything else -> null. */
+export const workdriveFileLink = (ref: string | undefined): string | null => {
+  const m = /^wd:([A-Za-z0-9]{20,64})$/.exec(ref ?? "");
+  return m ? `https://workdrive.zoho.com/file/${m[1]}` : null;
+};
 
 export type SyncOptions = {
   databaseId: string;
@@ -120,6 +132,15 @@ export class NotionSync {
             await save();
             continue;
           }
+        }
+        if (source.fileLink) {
+          const url = source.fileLink(f.key);
+          if (!url) throw new Defer("workdrive_link_missing");
+          await this.api.updatePage(e.pageId as string, { [f.property]: { files: [{ name: f.filename, type: "external", external: { url } }] } });
+          fs.attached = true;
+          snapshot = undefined;
+          await save();
+          continue;
         }
         let bytes: Uint8Array | undefined;
         const load = async (): Promise<Uint8Array> => {

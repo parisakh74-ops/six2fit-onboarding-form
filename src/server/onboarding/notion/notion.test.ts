@@ -13,7 +13,7 @@ import { HttpNotionApi } from "./http-api";
 import { NotionSyncLedger } from "./ledger";
 import { FILE_PROPERTY, NP, buildNotionPayload, legacyZohoDate, richText, type NotionSubmission } from "./mapping";
 import { MockNotion } from "./mock";
-import { NotionSync } from "./sync";
+import { NotionSync, workdriveFileLink } from "./sync";
 
 const KEY = "onb2_synthetic0123456789abcdef";
 const DB = "a".repeat(32);
@@ -186,6 +186,25 @@ const build = (api: MockNotion) => {
 const complete = (api: MockNotion) => api.pages[0]!.properties[NP.status].select.name === "Complete";
 
 describe("sync", () => {
+  it("with WorkDrive links every file property gets the private WorkDrive file link, no copy is uploaded; a missing link waits", async () => {
+    const api = new MockNotion(clock);
+    const { sync, ledger } = build(api);
+    const { submission, files } = typed();
+    const fp = "f".repeat(64);
+    const id = (k: string) => `wd${k.replace(/[^A-Za-z0-9]/g, "")}`.padEnd(30, "0");
+    let known = false;
+    const src = { ...source(files), fileLink: (k: string) => (known || k !== "HL-09" ? workdriveFileLink(`wd:${id(k)}`) : null) };
+    expect(await sync.sync(submission, fp, src)).toMatchObject({ status: "partial", code: "workdrive_link_missing" });
+    expect(api.calls.createFileUpload).toBe(0);
+    known = true;
+    now += 20 * 60_000;
+    expect(await sync.sync(submission, fp, src)).toEqual({ status: "complete" });
+    for (const [k, prop] of Object.entries(FILE_PROPERTY)) expect(api.attached(api.pages[0]!.id, prop), k).toEqual([{ name: expect.stringContaining(k), url: `https://workdrive.zoho.com/file/${id(k)}` }]);
+    expect(api.calls.createFileUpload + api.calls.sendFileUpload).toBe(0);
+    expect((await ledger.read(KEY))?.state).toBe("complete");
+    expect(workdriveFileLink("https://evil.example/x")).toBeNull();
+  });
+
   it("creates ONE page, attaches all seven files natively (bytes verified in Notion), marks Complete, and a replay changes nothing", async () => {
     const api = new MockNotion(clock);
     const { sync, ledger } = build(api);

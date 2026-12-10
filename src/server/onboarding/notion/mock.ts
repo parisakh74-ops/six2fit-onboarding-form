@@ -60,8 +60,12 @@ export class MockNotion implements NotionApi {
     this.fail(this.hit("updatePage"), () => {
       if (!page) throw new NotionHttpError(404, "object_not_found");
       for (const [k, v] of Object.entries(properties)) {
-        const files = (v as { files?: Array<{ name: string; type: string; file_upload: { id: string } }> }).files;
-        if (files) {
+        const files = (v as { files?: Array<{ name: string; type: string; file_upload: { id: string }; external?: { url: string } }> }).files;
+        if (files?.every((f) => f.type === "external")) {
+          // External file (a WorkDrive link): Notion stores the URL as given.
+          if (files.some((f) => !/^https:\/\//.test(f.external?.url ?? ""))) throw new NotionHttpError(400, "validation_error");
+          page.properties[k] = { files: files.map((f) => ({ name: f.name, type: "external", external: { url: f.external?.url } })) };
+        } else if (files) {
           for (const f of files) {
             const u = this.uploads.get(f.file_upload.id);
             // Notion only accepts an upload that was sent (status uploaded) and has not expired.
@@ -105,11 +109,12 @@ export class MockNotion implements NotionApi {
   }
 
   /** Attached file entries of a page property: the names and the upload objects behind them (for assertions). */
-  attached(pageId: string, property: string): Array<{ name: string; sha?: string; size?: number }> {
+  attached(pageId: string, property: string): Array<{ name: string; sha?: string; size?: number; url?: string }> {
     const p = this.pages.find((x) => x.id === pageId);
-    const files = (p?.properties[property]?.files ?? []) as Array<{ name: string; file: { url: string } }>;
+    const files = (p?.properties[property]?.files ?? []) as Array<{ name: string; file?: { url: string }; external?: { url: string } }>;
     return files.map((f) => {
-      const u = this.uploads.get(f.file.url.split("/").pop() as string);
+      if (f.external) return { name: f.name, url: f.external.url };
+      const u = this.uploads.get((f.file?.url ?? "").split("/").pop() as string);
       return { name: f.name, ...(u?.sha ? { sha: u.sha } : {}), ...(u?.size !== undefined ? { size: u.size } : {}) };
     });
   }

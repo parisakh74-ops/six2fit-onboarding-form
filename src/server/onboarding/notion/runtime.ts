@@ -7,7 +7,7 @@ import { loadNotionConfig, type NotionConfig } from "./config";
 import { HttpNotionApi } from "./http-api";
 import { NotionSyncLedger } from "./ledger";
 import type { NotionSubmission } from "./mapping";
-import { NotionSync, type FileSource, type SyncOutcome } from "./sync";
+import { NotionSync, workdriveFileLink, type FileSource, type SyncOutcome } from "./sync";
 
 type Log = (event: string, fields?: Record<string, string | number | boolean>) => void;
 
@@ -82,8 +82,12 @@ export function createNotionRuntime(env: Record<string, string | undefined>, sto
       const sub = toNotionSubmission(record, persistedAt);
       const attempt = (async () => {
         // Private staff link to the submission folder (best effort: a WorkDrive read failure never blocks the Notion sync).
-        const folder = workdrive ? await workdrive.readDocumentIdentityByKey(record.unique_form_key).catch(() => null) : null;
-        await sync.sync(folder ? { ...sub, workdriveLink: `https://workdrive.zoho.com/folder/${folder.folderId}` } : sub, record.fingerprint, memorySource(extras?.fileBytes ?? {}));
+        // The stored file references give each photo its WorkDrive link; without them the files wait for the reconciliation run.
+        const staged = workdrive ? await workdrive.readStagedSubmission(record.unique_form_key).catch(() => null) : null;
+        const refs = new Map((staged?.submission.files ?? []).map((f) => [f.key, f.ref]));
+        const bytesSource = memorySource(extras?.fileBytes ?? {});
+        const source: FileSource = workdrive ? { ...bytesSource, fileLink: (k) => workdriveFileLink(refs.get(k)) } : bytesSource;
+        await sync.sync(staged ? { ...sub, workdriveLink: `https://workdrive.zoho.com/folder/${staged.folderId}` } : sub, record.fingerprint, source);
       })().catch(() => o.log?.("notion.inline_attempt_failed"));
       let timer: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([attempt, new Promise<void>((r) => { timer = setTimeout(r, config.inlineBudgetMs); })]);
@@ -108,7 +112,7 @@ export function createNotionRuntime(env: Record<string, string | undefined>, sto
             ...(s.subject.kind === "deal" ? { dealId: s.subject.dealId } : {}),
           };
           const refs = new Map(files.map((f) => [f.key, f.ref ?? ""]));
-          out.push({ outcome: await sync.sync(sub, s.fingerprint, { fileBytes: (k) => staged.download(refs.get(k) ?? "") }) });
+          out.push({ outcome: await sync.sync(sub, s.fingerprint, { fileBytes: (k) => staged.download(refs.get(k) ?? ""), fileLink: (k) => workdriveFileLink(refs.get(k)) }) });
         } catch {
           o.log?.("notion.reconcile.read_failed");
           out.push({ outcome: { status: "partial", code: "workdrive_unreadable" } });
