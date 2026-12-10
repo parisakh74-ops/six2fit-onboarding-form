@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { ConsultHandoffDirectory, FileOnboardingStore, LocalFileSink } from "./file-store";
 import { StoreError } from "./errors";
+import { deploymentFromEnv, hostAllowed } from "./deployment";
 import type { OnboardingStore } from "./ports";
 import { createOnboardingService, type OnboardingService, type Result } from "./service";
 import { createCrmRuntime, type CrmRuntime, type CrmRuntimeOverrides } from "./crm/runtime";
@@ -39,7 +40,7 @@ const req = (env: Record<string, string | undefined>, name: string): string => {
  * Deal links fail closed exactly as before; Consultation links are unaffected either way.
  */
 export function runtimeFromEnv(env: Record<string, string | undefined> = process.env, extras: { dealReader?: CrmDealReader; notion?: NotionOverrides } = {}, overrides: CrmRuntimeOverrides = {}): Runtime {
-  if (req(env, "SIX2FIT_STAGING_MODE") !== "true") throw new StoreError("NOT_CONFIGURED", "staging mode disabled", "CONFIG");
+  deploymentFromEnv(env); // exactly one of staging / production mode, tied to the CRM environment (deployment.ts)
   const kind0 = (env["SIX2FIT_ONBOARDING_STORE"] ?? "file").trim().toLowerCase();
   // O1: Consultation hand-off tokens are refused unless explicitly enabled for development/staging, and never with the CRM store.
   const acceptConsultHandoff = env["SIX2FIT_ACCEPT_CONSULT_HANDOFF"] === "true" && kind0 !== "crm";
@@ -124,7 +125,11 @@ export function runtimeFromEnv(env: Record<string, string | undefined> = process
 const toResponse = (r: Result): Response => Response.json(r.body, { status: r.status, headers: { ...JSON_HEADERS, ...(r.headers ?? {}) } });
 const plain = (status: number, error_code: string): Response => Response.json({ error_code, message: error_code }, { status, headers: JSON_HEADERS });
 
-const isStagingHost = (request: Request): boolean => new URL(request.url).hostname.toLowerCase().includes("onboarding-staging");
+/** 403 for a host the deployment does not serve (Staging keeps its historical error code). */
+const hostRefusal = (request: Request): Response | null => {
+  const h = hostAllowed(request, process.env);
+  return h.ok ? null : plain(403, h.mode === "production" ? "HOST_NOT_ALLOWED" : "STAGING_ONLY");
+};
 
 /**
  * One runtime per process: the CRM and WorkDrive clients keep their OAuth tokens and environment verification, so a request
@@ -181,7 +186,8 @@ export async function readLimited(request: Request, limit: number): Promise<Uint
 }
 
 export async function handleBootstrap(request: Request, deps: Deps = {}): Promise<Response> {
-  if (!isStagingHost(request)) return plain(403, "STAGING_ONLY");
+  const refused = hostRefusal(request);
+  if (refused) return refused;
   if (request.method !== "GET" && request.method !== "POST") return plain(405, "METHOD_NOT_ALLOWED");
   const rt = getRuntime(deps);
   if (rt instanceof Response) return rt;
@@ -190,7 +196,8 @@ export async function handleBootstrap(request: Request, deps: Deps = {}): Promis
 }
 
 export async function handleSubmit(request: Request, deps: Deps = {}): Promise<Response> {
-  if (!isStagingHost(request)) return plain(403, "STAGING_ONLY");
+  const refused = hostRefusal(request);
+  if (refused) return refused;
   if (request.method !== "POST") return plain(405, "METHOD_NOT_ALLOWED");
   const rt = getRuntime(deps);
   if (rt instanceof Response) return rt;
