@@ -11,7 +11,7 @@ import { validateSubmission } from "../validate";
 import { NotionHttpError } from "./api";
 import { HttpNotionApi } from "./http-api";
 import { NotionSyncLedger } from "./ledger";
-import { FILE_PROPERTY, NP, buildNotionPayload, legacyZohoDate, richText, type NotionSubmission } from "./mapping";
+import { FILE_PROPERTY, LEGACY as LEGACY_VALUES, NP, buildNotionPayload, legacyZohoDate, richText, type NotionSubmission } from "./mapping";
 import { MockNotion } from "./mock";
 import { NotionSync, workdriveFileLink } from "./sync";
 
@@ -26,7 +26,7 @@ const LEGACY = new Set([
   "مدت زمان ورزش ", "الرژی - حساسیت ", "روتین صبحانه", "روتین میان وعده", "روتین وعده اصلی | نهار و شام", "آب", "تمایل به استفاده مکمل", "توضیح الکل",
   "توضیح الکل ", "توضیح سیگار و دخانیات", "بارداری  و شیردهی ", "توضیح مشکلات قلب  ؟", "توضیح مشکلات کبدی یا اختلال در آنزیم‌های کبدی",
   "توضیح چربی خون یا کلسترول بالا", "توضیح مشکل گوارش",
-  "عکس از جلو", "عکس از پشت", "مدارک پزشکی ",
+  "عکس از جلو", "عکس از پشت", "مدارک پزشکی ", "آمادگى جسمانی", "ترجیح غذاهایی | ایرانی و فرنگی",
 ]);
 const NEW_PROPS = new Set(["S2F Key", "S2F Sync Status", "WorkDrive Link", "S2F Supplementary Answers", "عکس ناحیه سلولیت", "عکس از پهلو - حالت خنثی", "عکس از پهلو - دست‌ها رو به جلو", "عکس وسیله (سایر)"]);
 
@@ -69,6 +69,38 @@ describe("mapping", () => {
     expect(p["استرس"]).toBeUndefined();
     expect(p[NP.key].rich_text[0].text.content).toBe(KEY);
     expect(p[NP.status]).toEqual({ select: { name: "Pending" } });
+  });
+
+  it("Copy - Paste formulas (PM 2026-12-10, team flow unchanged): legacy English raw values that the view formulas turn into the Requests options", () => {
+    // The formulas of the live Onboarding database (read 2026-12-10, structure only), reimplemented for the check.
+    const goal = (v: string) => v.replaceAll("Muscle Gain", "1 - افزایش حجم").replaceAll("Maintenance", "2 - تثبیت وزن").replaceAll("Weight Reduction", "0 - کاهش وزن");
+    const place = (v: string) => v.replaceAll("Full Gym", "2 - باشگاه").replaceAll("Home or Private Gym", "1 - خانه / باشگاه خانگی");
+    const fit: Record<string, string> = { "Very Beginner": "1 - خیلی مبتدی", Beginner: "2- مبتدی", Intermediate: "3 - نیمه حرفه‌ای", Advanced: "4 - حرفه‌ای", "Very Advanced": "5 - خیلی حرفه‌ای" };
+    const KW = ["dumbbell", "stretch band", "resistance band", "barbell/ez barbell", "medicine ball", "trx", "exercise bike", "treadmill", "kettlebell", "horizontal bar", "wheel roller", "stability ball", "rope", "step", "foam roller"];
+    const { submission } = typed();
+    const txt = (sub: NotionSubmission, prop: string): string | undefined => (buildNotionPayload(sub).properties as any)[prop]?.rich_text?.map((r: any) => r.text.content).join("");
+    const withA = (a: Record<string, unknown>): NotionSubmission => ({ ...submission, answers: { ...submission.answers, ...a } as any });
+    const REQ_GOAL = ["0 - کاهش وزن", "1 - افزایش حجم", "2 - تثبیت وزن", "3 - عضله سازی"];
+    for (const c of ["lose", "muscle", "recomp"]) expect(REQ_GOAL).toContain(goal(txt(withA({ "ON-11": c }), NP.mainGoal)!));
+    for (const c of ["home", "homegym", "gym_basic", "gym_full"]) expect(["2 - باشگاه", "1 - خانه / باشگاه خانگی"]).toContain(place(txt(withA({ "TR-05": c }), NP.trainingPlace)!));
+    for (const c of ["basic", "gym", "dynamic"]) expect(fit[txt(withA({ "TR-01": c }), NP.fitness)!]).toBeDefined();
+    expect(txt(withA({ "NU-05": "any" }), NP.foodPreference)).toBe("No Preference");
+    expect(txt(withA({ "NU-05": "iranian" }), NP.foodPreference)).toMatch(/^Traditional Iranian cuisine \(such as Ghormeh Sabzi/);
+    expect(txt(withA({ "ON-03": "male" }), NP.gender)).toBe("Male");
+    expect(txt(withA({ "ON-13": "moderate" }), NP.dailyActivity)).toBe("Moderately Active");
+    expect(txt(withA({ "TR-03": "4" }), NP.trainingDays)).toBe("4-5 times");
+    expect(txt(withA({ "TR-04": "2+" }), NP.trainingDuration)).toBe("2+");
+    expect(txt(withA({ "HL-03a": "no" }), NP.pregnancy)).toBe("None");
+    // Every equipment code except none/bench hits exactly its own formula keyword (and no other one).
+    for (const [code, name] of Object.entries(LEGACY_VALUES["TR-06"]!)) {
+      const hits = KW.filter((k) => name.toLowerCase().includes(k));
+      expect(hits.length, code).toBe(code === "none" || code === "bench" ? 0 : 1);
+    }
+    const eq = withA({ "TR-06": ["dumbbell", "barbell", "foam"], "TR-06.other_name": "S2F-TEST step machine" });
+    expect(txt(eq, NP.homeEquipment)).toBe("Dumbbell, Barbell/EZ Barbell, Foam Roller");
+    // Lossy mappings: the exact new answers stay in the supplementary text.
+    const sup = buildNotionPayload(eq).supplementary;
+    for (const k of ["ON-11", "TR-05", "TR-03", "TR-04", "TR-06", "TR-06.other_name"]) if (eq.answers[k] !== undefined) expect(sup).toContain(`${k} | `);
   });
 
   it("D1: form type comes ONLY from the resolved Product.Fitness; never from scope or entitlements; unknown = empty", () => {

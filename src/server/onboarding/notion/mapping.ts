@@ -36,6 +36,8 @@ export const NP = {
   formType: "نوع فرم",
   trainingPlace: "محل تمرین",
   homeEquipment: "وسایل در خانه",
+  fitness: "آمادگى جسمانی",
+  foodPreference: "ترجیح غذاهایی | ایرانی و فرنگی",
   trainingDays: "تعداد روز ورزش/ هفته",
   trainingDuration: "مدت زمان ورزش ",
   allergy: "الرژی - حساسیت ",
@@ -155,6 +157,37 @@ const splitName = (full: string): { first: string; last: string } => {
 
 const FORM_TYPE: Record<string, string> = { Normal: "Normal", VIP: "VIP", "VIP - Cellulite": "VIP Cellulite" };
 
+/**
+ * Legacy (Zoho Forms) raw values of the Onboarding database. The team keeps copying rows from its "Copy - Paste" view into the
+ * Requests database (PM 2026-12-10: the team flow does not change), and the formula columns of that view (` هدف اصلی (1)`,
+ * `محل تمرین (1)`, `آمادگى جسمانی (1)`, `وسایل در خانه (1)`, `ترجیح غذاهایی ... (1)`, `جنسیت (1)`) only understand these English
+ * values. Each value below is one that occurs in the legacy rows (or a pass-through Requests option). These answers are lossy
+ * mappings, so the exact new answer is ALWAYS also kept in the supplementary text.
+ */
+export const LEGACY: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  // `3 - عضله سازی` is a Requests option; the formula's replaceAll passes it through unchanged.
+  "ON-11": { lose: "Weight Reduction", muscle: "Muscle Gain", recomp: "3 - عضله سازی" },
+  "ON-13": { sedentary: "Sedentary", light: "Lightly Active", moderate: "Moderately Active", high: "Very Active" },
+  "TR-01": { basic: "Beginner", gym: "Intermediate", dynamic: "Advanced" },
+  "TR-03": { "3": "2-3 times", "4": "4-5 times", "5": "4-5 times", "6+": "5+" },
+  "TR-04": { "1": "1-2 hours", "1.5": "1-2 hours", "2": "1-2 hours", "2+": "2+" },
+  "TR-05": { home: "Home or Private Gym", homegym: "Home or Private Gym", gym_basic: "Full Gym", gym_full: "Full Gym" },
+  "TR-06": {
+    none: "Body Weight", dumbbell: "Dumbbell", loop: "Stretch Band", band: "Resistance Band", barbell: "Barbell/EZ Barbell",
+    medball: "Medicine Ball", trx: "TRX", bike: "Exercise Bike", treadmill: "Treadmill", kettlebell: "Kettlebell",
+    pullup: "Horizontal Bar", wheel: "Wheel Roller", swiss: "Stability Ball", rope: "Rope", step: "Step", foam: "Foam Roller",
+    bench: "Bench",
+  },
+  "NU-05": {
+    any: "No Preference",
+    iranian: "Traditional Iranian cuisine (such as Ghormeh Sabzi, Gheymeh, Kebab, Zereshk Polo, and various mixed rice dishes)",
+    intl: "International cuisine (such as grilled foods, steak, pasta, seafood, various salads, burgers, and sandwiches)",
+  },
+  "NU-21": { open: "Yes", minimal: "Yes", no: "No" },
+  "HL-03a": { no: "None", pregnant: "Pregnant", breastfeeding: "Breastfeeding" },
+};
+const legacy = (key: string, code: unknown): string | undefined => (typeof code === "string" ? LEGACY[key]?.[code] : undefined);
+
 export function buildNotionPayload(sub: NotionSubmission): NotionPayload {
   const a = sub.answers;
   const props: Record<string, unknown> = {};
@@ -187,8 +220,13 @@ export function buildNotionPayload(sub: NotionSubmission): NotionPayload {
   if (a["ON-09.kg"] !== undefined) put(NP.weight, rt(str(a["ON-09.kg"])), "ON-09.kg");
   if (typeof a["ON-12.kg"] === "number") put(NP.goalWeight, { number: a["ON-12.kg"] }, "ON-12.kg");
   if (a["ON-03"] === "female" || a["ON-03"] === "male") put(NP.gender, rt(a["ON-03"] === "female" ? "Female" : "Male"), "ON-03");
-  if (str(a["ON-11"])) put(NP.mainGoal, rt(optLabel("ON-11", a["ON-11"])), "ON-11");
-  if (str(a["ON-13"])) put(NP.dailyActivity, rt(optLabel("ON-13", a["ON-13"])), "ON-13");
+  // Legacy-format values (see LEGACY): written for the Copy - Paste formulas, never marked as fully represented.
+  const setLegacy = (prop: string, key: string) => {
+    const v = legacy(key, a[key]);
+    if (v) props[prop] = rt(v);
+  };
+  setLegacy(NP.mainGoal, "ON-11");
+  setLegacy(NP.dailyActivity, "ON-13");
   // D5: the new stress question is 0..10, the legacy `استرس` is 1..5 text: not equivalent -> supplementary only (ON-18).
   if (a["CN-03"] === true) put(NP.terms, rt("Agreed"), "CN-03");
   if (str(a["ON-19.detail"])) put(NP.smoking, rt(str(a["ON-19.detail"])), "ON-19.detail");
@@ -207,20 +245,24 @@ export function buildNotionPayload(sub: NotionSubmission): NotionPayload {
   if (str(a["NU-06.snacks"])) put(NP.snack, rt(str(a["NU-06.snacks"])), "NU-06.snacks");
   if (str(a["NU-06.lunch"]) && str(a["NU-06.dinner"])) put(NP.mainMeals, rt(`ناهار: ${str(a["NU-06.lunch"])}\nشام: ${str(a["NU-06.dinner"])}`), "NU-06.lunch", "NU-06.dinner");
   if (str(a["NU-13"])) put(NP.water, rt(optLabel("NU-13", a["NU-13"])), "NU-13");
-  if (str(a["NU-21"])) put(NP.supplementWish, rt(optLabel("NU-21", a["NU-21"])), "NU-21");
+  setLegacy(NP.supplementWish, "NU-21"); // "unsure" has no legacy value: stays empty, the answer is in the supplementary text
+  setLegacy(NP.foodPreference, "NU-05");
   // D4: every NU-01 answer stays in the supplementary answers (the legacy diet-type select is never written).
 
   // --- training (TR)
-  if (str(a["TR-05"])) put(NP.trainingPlace, rt(optLabel("TR-05", a["TR-05"])), "TR-05");
-  if (str(a["TR-03"])) put(NP.trainingDays, rt(optLabel("TR-03", a["TR-03"])), "TR-03");
-  if (str(a["TR-04"])) put(NP.trainingDuration, rt(optLabel("TR-04", a["TR-04"])), "TR-04");
+  setLegacy(NP.trainingPlace, "TR-05");
+  setLegacy(NP.trainingDays, "TR-03");
+  setLegacy(NP.trainingDuration, "TR-04");
+  setLegacy(NP.fitness, "TR-01");
   if (Array.isArray(a["TR-06"])) {
-    const parts = [labels("TR-06", a["TR-06"]), str(a["TR-06.other_name"])].filter(Boolean);
-    put(NP.homeEquipment, rt(parts.join(" — ")), "TR-06", "TR-06.other_name");
+    // English names as in the legacy rows ("Body Weight, Dumbbell, ..."); the formula matches keywords. The free-text "other"
+    // name is NOT added here (it could match a keyword by accident); it stays in the supplementary text.
+    const names = (a["TR-06"] as unknown[]).map((c) => legacy("TR-06", c)).filter((x): x is string => !!x);
+    if (names.length) props[NP.homeEquipment] = rt(names.join(", "));
   }
 
   // --- health (HL): HL-02 is ALWAYS kept in the supplementary text too (it is only partly represented below)
-  if (str(a["HL-03a"])) put(NP.pregnancy, rt(optLabel("HL-03a", a["HL-03a"])), "HL-03a");
+  setLegacy(NP.pregnancy, "HL-03a");
   const hl02 = a["HL-02"];
   if (Array.isArray(hl02)) {
     if (has(hl02, "heart")) props[NP.heart] = rt("بله");

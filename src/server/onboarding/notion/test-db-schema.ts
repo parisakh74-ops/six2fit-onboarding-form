@@ -25,6 +25,8 @@ export const TEST_DB_SCHEMA: Readonly<Record<string, string>> = {
   "میزان فعالیت روزانه": "text",
   "روتین صبحانه": "text",
   "وسایل در خانه": "text",
+  "آمادگى جسمانی": "text",
+  "ترجیح غذاهایی | ایرانی و فرنگی": "text",
   " هدف اصلی": "text",
   "آب": "text",
   "ZOHO تاریخ تکمیل فرم": "text",
