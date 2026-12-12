@@ -40,6 +40,7 @@ describe("onboarding private env loader", () => {
     expect([...ALLOWED].sort()).toEqual([
       "SIX2FIT_ISSUER_CALLER_SECRET", "SIX2FIT_NOTION_TOKEN", "SIX2FIT_ONBOARDING_TOKEN_SECRET", "SIX2FIT_OPS_CALLER_SECRET", "SIX2FIT_PRODUCT_SCOPE_MAP", "SIX2FIT_WORKDRIVE_CLIENT_ID",
       "SIX2FIT_WORKDRIVE_CLIENT_SECRET", "SIX2FIT_WORKDRIVE_REFRESH_TOKEN", "SIX2FIT_ZOHO_CLIENT_ID", "SIX2FIT_ZOHO_CLIENT_SECRET", "SIX2FIT_ZOHO_REFRESH_TOKEN",
+      "SIX2FIT_ZOHO_READER_CLIENT_ID", "SIX2FIT_ZOHO_READER_CLIENT_SECRET", "SIX2FIT_ZOHO_READER_REFRESH_TOKEN",
     ].sort());
   });
   it("loads a single-quoted JSON product map intact, and the runtime parser accepts it (cellulite Combo)", () => {
@@ -48,7 +49,7 @@ describe("onboarding private env loader", () => {
     expect(loadPrivateEnv({ env, log: s.log, appDir: s.app })).toBe(true);
     expect(env["SIX2FIT_PRODUCT_SCOPE_MAP"]).toBe(MAP);
     expect(productMapFromEnv(env["SIX2FIT_PRODUCT_SCOPE_MAP"]).map({ id: "6223361000127336001" })).toMatchObject({ scope: "Combo", entitlements: ["cellulite"] });
-    expect(s.logs.join("\n")).toContain("10 of 11 variables loaded");
+    expect(s.logs.join("\n")).toContain("10 of 14 variables loaded");
   });
   it("security rules are unchanged: other keys ignored, nothing overridden, no value logged", () => {
     const s = setup();
