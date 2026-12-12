@@ -106,7 +106,7 @@ const EQUIPMENT: Record<string, string> = {
 };
 
 const WD_FILE_ID = /^[A-Za-z0-9]{20,64}$/;
-const refError = (code: "DOCUMENT_REF_MISSING" | "DOCUMENT_REF_INVALID" | "DOC_REF_FIELD_CONFLICT" | "DOC_REF_FIELD_INVALID", message: string): never => {
+const refError = (code: "DOCUMENT_REF_MISSING" | "DOCUMENT_REF_INVALID" | "DOC_REF_FIELD_CONFLICT" | "DOC_REF_FIELD_INVALID" | "REQUEST_FIELD_MISSING", message: string): never => {
   const e = new StoreError("REJECTED", message, code);
   e.notWritten = true; // nothing was sent to the CRM
   throw e;
@@ -143,9 +143,12 @@ const MAPPED_TARGETS: ReadonlySet<string> = new Set([
   "Surgery_Location", "Explain_Pain_in_any_area_of_body",
 ]);
 
+/** Fields that must exist wherever the writer runs (identity, Deal link and the P2-02 state fields). */
+export const REQUIRED_REQUEST_FIELDS: readonly string[] = ["uniqueformkey", "Deal", "Form_Complete", "Form_Completion_Date", "Request_Status", "Is_New_Record_Created", "Is_First_Request", "Product_Related_To", "Owner", "Email"];
+
 export function buildRequestsRecord(
   r: SubmissionRecord,
-  opts: { persistence?: "raw-field" | "workdrive-ref" | "workdrive-key"; rawField?: string | undefined; docRefField?: string | undefined; maxRawChars: number; setNewRecordFlag: boolean },
+  opts: { persistence?: "raw-field" | "workdrive-ref" | "workdrive-key"; rawField?: string | undefined; docRefField?: string | undefined; maxRawChars: number; setNewRecordFlag: boolean; ownerId?: string | undefined; allowedFields?: ReadonlySet<string> | undefined },
 ): { record: RequestsRecord; rawChars: number } {
   const persistence = opts.persistence ?? "raw-field";
   // Validated BEFORE any payload is built: a bad configuration or reference can never reach the CRM.
@@ -334,6 +337,16 @@ export function buildRequestsRecord(
     if ([...next].length <= 255) remarks = next;
   }
   if (remarks !== "") rec["Additional_Remarks"] = remarks;
+  if (opts.ownerId) rec["Owner"] = { id: opts.ownerId };
+  if (opts.allowedFields) {
+    // Production: structured copies whose field does not exist there are dropped (the answers stay in the snapshot, PDF and
+    // Notion). The identity/state fields can never be dropped silently: a missing one is a configuration error.
+    for (const k of Object.keys(rec)) {
+      if (opts.allowedFields.has(k)) continue;
+      if (REQUIRED_REQUEST_FIELDS.includes(k)) return refError("REQUEST_FIELD_MISSING", "a required Requests field does not exist in this organisation");
+      delete rec[k];
+    }
+  }
   return { record: rec, rawChars };
 }
 

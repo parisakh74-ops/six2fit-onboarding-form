@@ -4,7 +4,8 @@ import { StoreError } from "../errors";
 import { STATIC_KEYS, specFor } from "../fields";
 import type { SubmissionRecord } from "../ports";
 import { FIELD_DISPOSITION, dispositionOf } from "./field-disposition";
-import { INITIAL_REQUEST_STATUS, ONBOARDING_FORM_VERSION, UNMAPPED_CANDIDATES, buildRequestsRecord, rawDocument } from "./requests-mapping";
+import { INITIAL_REQUEST_STATUS, ONBOARDING_FORM_VERSION, UNMAPPED_CANDIDATES, REQUIRED_REQUEST_FIELDS, buildRequestsRecord, rawDocument } from "./requests-mapping";
+import { PRODUCTION_REQUESTS_FIELDS } from "./requests-fields.production";
 import snapshot from "./requests-schema.snapshot.json";
 
 const fields = snapshot.fields as Record<string, { type: string; length: number | null; read_only: boolean; formula: boolean; picklist_actual_values?: string[] }>;
@@ -257,5 +258,31 @@ describe("Requests record: PM field decisions 2026-12-08 (ONBOARDING-FIELD-DECIS
       const r = buildRequestsRecord(record({ ...RICH, "TR-06": [code] }), OPTS).record;
       expect((r["Home_Equipment_List"] as string[] | undefined)?.length, `equipment code ${code} must map`).toBe(1);
     }
+  });
+});
+
+describe("Production Requests parity (B9, 2026-12-12)", () => {
+  const PROD_OPTS = { persistence: "workdrive-key" as const, maxRawChars: 31_000, setNewRecordFlag: true, ownerId: "6067417000000066001", allowedFields: PRODUCTION_REQUESTS_FIELDS };
+  it("every required identity/state field exists in the Production Requests module", () => {
+    for (const f of REQUIRED_REQUEST_FIELDS) expect(PRODUCTION_REQUESTS_FIELDS.has(f), f).toBe(true);
+  });
+  it("sets the Forms owner and the P2-02 state fields, and writes only fields that exist in Production", () => {
+    const rec = buildRequestsRecord(record(RICH), PROD_OPTS).record;
+    expect(rec["Owner"]).toEqual({ id: "6067417000000066001" });
+    expect(rec["Is_New_Record_Created"]).toBe(true);
+    expect(rec["Form_Complete"]).toBe(true);
+    expect(rec["Request_Status"]).toBe(INITIAL_REQUEST_STATUS);
+    for (const k of Object.keys(rec)) expect(PRODUCTION_REQUESTS_FIELDS.has(k), k).toBe(true);
+    expect(rec["Height_cm"]).toBeDefined();
+    expect(rec["Submission_Id"]).toBeUndefined();
+  });
+  it("Sandbox/no allowlist: unchanged (no owner unless configured, Sandbox-only fields kept)", () => {
+    const rec = buildRequestsRecord(record(RICH), { persistence: "workdrive-key", maxRawChars: 31_000, setNewRecordFlag: false }).record;
+    expect(rec["Owner"]).toBeUndefined();
+    expect(rec["Submission_Id"]).toBeDefined();
+  });
+  it("refuses instead of silently dropping a required field missing in the organisation", () => {
+    const fields = new Set([...PRODUCTION_REQUESTS_FIELDS].filter((f) => f !== "Request_Status"));
+    expect(() => buildRequestsRecord(record(RICH), { ...PROD_OPTS, allowedFields: fields })).toThrow(StoreError);
   });
 });

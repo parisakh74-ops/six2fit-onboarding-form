@@ -14,6 +14,7 @@ const SANDBOX: Record<string, string> = {
 const PROD: Record<string, string> = {
   ...SANDBOX, SIX2FIT_ZOHO_ENVIRONMENT: "production", SIX2FIT_ZOHO_ORG_ZGID: "600000001", SIX2FIT_ZOHO_ORG_API_ID: "6067417000000000684",
   SIX2FIT_ZOHO_API_DOMAIN: "https://www.zohoapis.com", SIX2FIT_ZOHO_MODULE_ID_PREFIX: "6067417000",
+  SIX2FIT_ONBOARDING_REQUEST_OWNER_ID: "6067417000000066001", SIX2FIT_ONBOARDING_TRIGGER_AUTOMATIONS: "true", SIX2FIT_ONBOARDING_SET_NEW_RECORD_FLAG: "true",
 };
 const without = (e: Record<string, string>, k: string) => { const c = { ...e }; delete c[k]; return c; };
 const reject = (env: Record<string, string>) => { try { loadCrmConfig(env); } catch (e) { return (e as { kind?: string }).kind === "NOT_CONFIGURED"; } return false; };
@@ -28,7 +29,7 @@ describe("configuration: explicit environment", () => {
     expect(c.environment).toBe("production");
     expect(c.apiDomain).toBe("https://www.zohoapis.com");
     expect(c.moduleIdPrefix).toBe(PRODUCTION_ID_PREFIX);
-    expect(c.triggerAutomations).toBe(false); // workflows stay suppressed unless explicitly approved
+    expect(c.triggerAutomations).toBe(true); // P2-02 option 1: in production workflows run and the config refuses anything else
   });
   it("has NO default environment: missing, blank, mixed-up or unknown values are refused", () => {
     expect(reject(without(PROD, "SIX2FIT_ZOHO_ENVIRONMENT"))).toBe(true);
@@ -118,5 +119,18 @@ describe("invitations stay off in Production", () => {
   it("refuses e-mail delivery configured against a Production environment", () => {
     const env = { ...PROD, SIX2FIT_EMAIL_DELIVERY_MODE: "crm-send-mail", SIX2FIT_EMAIL_FROM: "a@example.invalid", SIX2FIT_EMAIL_FROM_NAME: "x", SIX2FIT_EMAIL_ALLOWED_RECIPIENTS: "b@example.invalid", SIX2FIT_ZOHO_MAILER_CLIENT_ID: "m", SIX2FIT_ZOHO_MAILER_CLIENT_SECRET: "m", SIX2FIT_ZOHO_MAILER_REFRESH_TOKEN: "mr", SIX2FIT_FORM_BASE_URL: "https://onboarding.example.com" };
     expect(() => buildEmailDelivery(env)).toThrow();
+  });
+});
+
+describe("production P2-02 requirements (config only)", () => {
+  it("requires the Request owner, workflows on and the new-record flag", () => {
+    expect(() => loadCrmConfig(PROD)).not.toThrow();
+    for (const k of ["SIX2FIT_ONBOARDING_REQUEST_OWNER_ID", "SIX2FIT_ONBOARDING_TRIGGER_AUTOMATIONS", "SIX2FIT_ONBOARDING_SET_NEW_RECORD_FLAG"]) {
+      expect(() => loadCrmConfig(without(PROD, k)), k).toThrow(/production/);
+    }
+  });
+  it("refuses an owner id of another organisation", () => {
+    expect(() => loadCrmConfig({ ...PROD, SIX2FIT_ONBOARDING_REQUEST_OWNER_ID: "6223361000000066001" })).toThrow(/owner/);
+    expect(loadCrmConfig({ ...SANDBOX }).ownerId).toBeUndefined();
   });
 });

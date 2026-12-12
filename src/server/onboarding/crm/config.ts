@@ -33,6 +33,8 @@ import { dcOfAccountsDomain, dcOfProductionApiDomain, dcOfSandboxApiDomain } fro
  *   SIX2FIT_ONBOARDING_TRIGGER_AUTOMATIONS "true" lets CRM workflows run on the new Request (default: suppressed with
  *                                         `trigger: []`; the Sandbox still has active rules that point at Production Flow)
  *   SIX2FIT_ONBOARDING_SET_NEW_RECORD_FLAG "true" sets Is_New_Record_Created (gate of `RequestOnCreateUpdate`); default off
+ *   SIX2FIT_ONBOARDING_REQUEST_OWNER_ID   Owner of the new Request (P2-02: the Forms identity, so that the Deal support-owner rule
+ *                                         is unchanged). REQUIRED in production, with TRIGGER_AUTOMATIONS and SET_NEW_RECORD_FLAG true.
  *   SIX2FIT_ZOHO_TIMEOUT_MS / _MAX_ATTEMPTS
  */
 export type CrmConfig = {
@@ -57,6 +59,8 @@ export type CrmConfig = {
   maxRawPayloadChars: number;
   triggerAutomations: boolean;
   setNewRecordFlag: boolean;
+  /** Request Owner id (P2-02); required in production. */
+  ownerId?: string | undefined;
   requestTimeoutMs: number;
   maxAttempts: number;
   retryBaseMs: number;
@@ -161,6 +165,15 @@ export function loadCrmConfig(env: Record<string, string | undefined>): CrmConfi
     if (workdriveRootFolderName === "" || workdriveRootFolderName.length > 100) notConfigured("WorkDrive root folder name is not configured (WORKDRIVE_ROOT_REQUIRED)");
   }
 
+  const ownerId = get("SIX2FIT_ONBOARDING_REQUEST_OWNER_ID");
+  if (ownerId !== "" && (!/^\d{10,25}$/.test(ownerId) || !ownerId.startsWith(moduleIdPrefix))) notConfigured("request owner id is malformed or not of this organisation");
+  if (production) {
+    // P2-02 option 1 (approved): a Forms-equivalent Request, so the existing rules run exactly as for a Forms submission.
+    if (ownerId === "") notConfigured("request owner id is required in production (P2-02)");
+    if (get("SIX2FIT_ONBOARDING_TRIGGER_AUTOMATIONS") !== "true") notConfigured("workflows must run in production (P2-02)");
+    if (get("SIX2FIT_ONBOARDING_SET_NEW_RECORD_FLAG") !== "true") notConfigured("Is_New_Record_Created must be set in production (P2-02)");
+  }
+
   return {
     environment,
     orgZgid,
@@ -180,6 +193,7 @@ export function loadCrmConfig(env: Record<string, string | undefined>): CrmConfi
     maxRawPayloadChars: positiveInt(env["SIX2FIT_ONBOARDING_RAW_MAX_CHARS"], RAW_FIELD_DEFAULT_CAPACITY, 1000, 1_000_000),
     triggerAutomations: get("SIX2FIT_ONBOARDING_TRIGGER_AUTOMATIONS") === "true",
     setNewRecordFlag: get("SIX2FIT_ONBOARDING_SET_NEW_RECORD_FLAG") === "true",
+    ownerId: ownerId === "" ? undefined : ownerId,
     requestTimeoutMs: positiveInt(env["SIX2FIT_ZOHO_TIMEOUT_MS"], 10_000, 1, 60_000),
     maxAttempts: positiveInt(env["SIX2FIT_ZOHO_MAX_ATTEMPTS"], 3, 1, 6),
     retryBaseMs: 500,

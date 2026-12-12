@@ -1,3 +1,4 @@
+import { PRODUCTION_REQUESTS_FIELDS } from "./requests-fields.production";
 import { StoreError } from "../errors";
 import type { CreateResult, CrmWriter, StoredRef, SubmissionRecord } from "../ports";
 import { INVALID, ZohoClient, ZohoTransportError, type ZohoResponse } from "./client";
@@ -149,7 +150,7 @@ export class RequestsStore implements CrmWriter {
   private async createInner(record: SubmissionRecord, state: { posted: boolean }): Promise<CreateResult> {
     const { config } = this.deps;
     this.assertKey(record.unique_form_key);
-    const mapped = buildRequestsRecord(record, { persistence: config.persistence, rawField: config.rawField, docRefField: config.docRefField, maxRawChars: config.maxRawPayloadChars, setNewRecordFlag: config.setNewRecordFlag });
+    const mapped = buildRequestsRecord(record, { persistence: config.persistence, rawField: config.rawField, docRefField: config.docRefField, maxRawChars: config.maxRawPayloadChars, setNewRecordFlag: config.setNewRecordFlag, ownerId: config.ownerId, allowedFields: config.environment === "production" ? PRODUCTION_REQUESTS_FIELDS : undefined });
     await this.deps.client.verifyEnvironment();
 
     // `trigger: []` suppresses workflows/blueprints/approvals on the new record. Default off for automations (Sandbox rules still point at Production Flow).
