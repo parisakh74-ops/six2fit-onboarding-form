@@ -274,7 +274,12 @@ describe("Production Requests parity (B9, 2026-12-12)", () => {
     expect(rec["Request_Status"]).toBe(INITIAL_REQUEST_STATUS);
     for (const k of Object.keys(rec)) expect(PRODUCTION_REQUESTS_FIELDS.has(k), k).toBe(true);
     expect(rec["Height_cm"]).toBeDefined();
-    expect(rec["Submission_Id"]).toBeUndefined();
+    expect(rec["Submission_Id"]).toBeDefined(); // all mapped fields exist in Production since 2026-12-12
+  });
+  it("nothing the form maps is dropped in Production (every target exists there)", () => {
+    const all = buildRequestsRecord(record(RICH), { ...PROD_OPTS, allowedFields: undefined }).record;
+    const prod = buildRequestsRecord(record(RICH), PROD_OPTS).record;
+    expect(Object.keys(prod).sort()).toEqual(Object.keys(all).sort());
   });
   it("Sandbox/no allowlist: unchanged (no owner unless configured, Sandbox-only fields kept)", () => {
     const rec = buildRequestsRecord(record(RICH), { persistence: "workdrive-key", maxRawChars: 31_000, setNewRecordFlag: false }).record;
