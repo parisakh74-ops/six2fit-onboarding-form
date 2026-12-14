@@ -92,7 +92,7 @@ describe("Deal link opens the real bootstrap", () => {
     expect(boot.body).toMatchObject({ scope: "Combo", entitlements: ["cellulite"], form_session_token: token, prefill: {} });
     // the opaque token (random base64) is excluded: a case-insensitive "ali" can occur in its signature by chance (flaky before)
     expect(JSON.stringify({ ...boot.body, form_session_token: undefined })).not.toMatch(/ali|synthetic@|6223361000127220001/i);
-    expect(w.storeCalls).toEqual([]); // nothing persisted, no CRM Request, no WorkDrive file
+    expect(w.storeCalls.filter((c) => c !== "get")).toEqual([]); // reads only ("already submitted" check): nothing persisted, no CRM Request, no WorkDrive file
   });
 
   it("opening the link repeatedly has no side effects (same answer, reads only)", async () => {
@@ -103,7 +103,7 @@ describe("Deal link opens the real bootstrap", () => {
     const third = await w.service.bootstrap(token);
     expect(second).toEqual(first);
     expect(third).toEqual(first);
-    expect(w.storeCalls).toEqual([]);
+    expect(w.storeCalls.filter((c) => c !== "get")).toEqual([]);
     expect(new Set(w.crm.calls)).toEqual(new Set(["getDeal", "getContact", "hasPriorRequests"])); // only the three read methods exist
   });
 

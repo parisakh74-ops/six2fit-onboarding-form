@@ -30,6 +30,9 @@ export type SyncEntry = {
   /** Product.Fitness read from the CRM (null = the product has none); resolved once, before the page is created. */
   fitnessResolved?: boolean;
   fitness?: string | null;
+  /** Deal Product name read from the CRM (null = none); resolved once, before the properties are written. */
+  productResolved?: boolean;
+  productName?: string | null;
   files: Record<string, FileState>;
   attempts: number;
   lastErrorCode?: string;

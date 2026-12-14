@@ -54,6 +54,7 @@ function Onboarding() {
   const [bootstrap, setBootstrap] = useState<OnboardingBootstrap | null>(null);
   const [bootstrapState, setBootstrapState] = useState<"loading" | "ready" | "error">("loading");
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   // The URL is untrusted input. The server bootstrap is the only source of scope.
   const scope: Scope = bootstrap?.scope ?? "Combo";
   const steps = useMemo(() => STEPS.filter((s) => s.show(scope)), [scope]);
@@ -78,7 +79,7 @@ function Onboarding() {
       setBootstrapState("ready");
     }).catch((error: unknown) => {
       if ((error as Error)?.name === "AbortError") return;
-      setBootstrapError(error instanceof Error && error.message === "SESSION_EXPIRED" ? "این فرم منقضی شده است. برای ادامه از پشتیبان بخواهید فرم جدید برایتان ارسال کند." : error instanceof Error && error.message === "LINK_REVOKED" ? "این لینک دیگر معتبر نیست. برای ادامه از پشتیبان بخواهید لینک جدید برایتان ارسال کند." : error instanceof Error && error.message === "PREFILL_UNAVAILABLE" ? "اتصال موقتاً برقرار نشد. لطفاً چند دقیقه دیگر دوباره تلاش کنید." : error instanceof Error && error.message === "PREFILL_CONFIGURATION" ? "این فرم موقتاً در دسترس نیست. لطفاً با پشتیبان تماس بگیرید." : error instanceof Error && error.message === "BOOTSTRAP_INVALID" ? "اطلاعات شروع فرم معتبر نیست." : "لینک فرم معتبر نیست یا منقضی شده است.");
+      setBootstrapError(error instanceof Error && error.message === "ALREADY_SUBMITTED" ? "اطلاعات این فرم قبلاً ثبت شده است. اگر لازم است اطلاعاتی اصلاح شود، موضوع را با پشتیبان در میان بگذارید." : error instanceof Error && error.message === "SESSION_EXPIRED" ? "این فرم منقضی شده است. برای ادامه از پشتیبان بخواهید فرم جدید برایتان ارسال کند." : error instanceof Error && error.message === "LINK_REVOKED" ? "این لینک دیگر معتبر نیست. برای ادامه از پشتیبان بخواهید لینک جدید برایتان ارسال کند." : error instanceof Error && error.message === "PREFILL_UNAVAILABLE" ? "اتصال موقتاً برقرار نشد. لطفاً چند دقیقه دیگر دوباره تلاش کنید." : error instanceof Error && error.message === "PREFILL_CONFIGURATION" ? "این فرم موقتاً در دسترس نیست. لطفاً با پشتیبان تماس بگیرید." : error instanceof Error && error.message === "BOOTSTRAP_INVALID" ? "اطلاعات شروع فرم معتبر نیست." : "لینک فرم معتبر نیست یا منقضی شده است.");
       setBootstrapState("error");
     });
     return () => controller.abort();
@@ -159,6 +160,7 @@ function Onboarding() {
       if (Object.keys(e).length) { go(i); setTimeout(() => setErrs(e), 0); return; }
     }
     if (!bootstrap) { setBootstrapError("لینک فرم معتبر نیست یا منقضی شده است."); return; }
+    setSubmitError(null);
     setStatus("sending");
     const p = buildPayload();
     try {
@@ -170,12 +172,21 @@ function Onboarding() {
     } catch (error) {
       setStatus("idle");
       const code = error instanceof Error ? error.message : "";
-      setBootstrapError(
+      const message = (
         code === "SUBMISSION_CONFLICT" ? "اطلاعات این فرم قبلاً ثبت شده است. اگر لازم است اطلاعاتی اصلاح شود، موضوع را با پشتیبان در میان بگذارید."
         : code === "LINK_REVOKED" ? "این لینک دیگر معتبر نیست. برای ادامه از پشتیبان بخواهید لینک جدید برایتان ارسال کند."
         : code === "SESSION_EXPIRED" ? "این فرم منقضی شده است. برای ادامه از پشتیبان بخواهید فرم جدید برایتان ارسال کند."
         : code === "SUBMISSION_INVALID" ? "برخی پاسخ‌ها معتبر نیست. لطفاً مرور نهایی را بررسی و دوباره تلاش کنید."
         : "ثبت اطلاعات انجام نشد. پاسخ‌هایی که وارد کرده‌اید همچنان در همین صفحه است. اگر پیام موفقیت را ندیدید، چند دقیقه بعد دوباره دکمهٔ ارسال را بزنید؛ از ثبت تکراری جلوگیری می‌شود. اگر صفحه را ببندید یا بازآوری کنید، تصاویر را باید دوباره انتخاب کنید. اگر مشکل ادامه داشت با پشتیبان تماس بگیرید.");
+      // Final states (already stored, revoked, expired) replace the form; anything else is shown on the review page.
+      if (code === "SUBMISSION_CONFLICT" || code === "LINK_REVOKED" || code === "SESSION_EXPIRED") {
+        if (bootstrap && code === "SUBMISSION_CONFLICT") clearDraft(localStorage, bootstrap.form_session_token);
+        setBootstrapError(message);
+        setBootstrapState("error");
+      } else {
+        setSubmitError(message);
+      }
+      top.current?.scrollIntoView({ behavior: "smooth" });
     }
   };
 
@@ -212,6 +223,7 @@ function Onboarding() {
                 <p className="mt-3 text-[16px] leading-7 text-muted-foreground">{isReview ? "پاسخ‌هایتان را بررسی کنید. برای اصلاح، روی «ویرایش» هر بخش بزنید." : cur.desc}</p>
               </div>
               <div key={step} className="space-y-7 animate-in fade-in duration-200">
+                {isReview && submitError && <div data-testid="submit-error"><Notice tone="error">{submitError}</Notice></div>}
                 {isReview ? <Review steps={steps} a={a} prefill={bootstrap?.prefill ?? {}} on={on} ver={ver} edit={go} /> : cur.render(ctx)}
               </div>
               <div className="onboarding-actions fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card px-4 pt-3 sm:static sm:mt-7 sm:px-0 sm:pt-5">

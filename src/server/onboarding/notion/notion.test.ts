@@ -114,6 +114,16 @@ describe("mapping", () => {
     expect(ft({ ...submission, productFitness: null })).toBeUndefined();
   });
 
+  it("product title: the Deal's Product name fills the legacy column; absent or blank = left empty", () => {
+    const { submission } = typed();
+    const pt = (x: NotionSubmission) => (buildNotionPayload(x).properties as any)[NP.productTitle];
+    expect(NP.productTitle).toBe("عنوان محصول");
+    expect(pt(submission)).toBeUndefined();
+    expect(pt({ ...submission, productName: "  Fitness Plan, 3 Months " })?.rich_text?.[0]?.text?.content).toBe("Fitness Plan, 3 Months");
+    expect(pt({ ...submission, productName: "  " })).toBeUndefined();
+    expect(pt({ ...submission, productName: null })).toBeUndefined();
+  });
+
   it("D2: MS-06.photo has its OWN property and never the legacy contracted/focused-cellulite one", () => {
     expect(FILE_PROPERTY["MS-06.photo"]).toBe("عکس ناحیه سلولیت");
     expect(Object.values(FILE_PROPERTY)).not.toContain("حالت منقبض / تمرکز بر ناحیه سلولیت");

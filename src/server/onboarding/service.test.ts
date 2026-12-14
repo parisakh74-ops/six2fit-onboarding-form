@@ -147,6 +147,22 @@ describe("submit: contract and validation", () => {
   });
 });
 
+describe("bootstrap: already submitted", () => {
+  it("a link whose form is stored opens as ALREADY_SUBMITTED (409), not an empty form", async () => {
+    const { service } = make();
+    expect((await service.bootstrap(input().token)).status).toBe(200);
+    expect((await service.submit(input())).status).toBe(200);
+    const r = await service.bootstrap(input().token);
+    expect(r.status).toBe(409);
+    expect(r.body["error_code"]).toBe("ALREADY_SUBMITTED");
+  });
+
+  it("a store read failure never blocks the form", async () => {
+    const store: OnboardingStore = { get: async () => { throw new StoreError("UNAVAILABLE", "x", "FILE_IO"); }, create: async () => { throw new Error("unused"); } };
+    expect((await make({ store }).service.bootstrap(input().token)).status).toBe(200);
+  });
+});
+
 describe("submit: idempotency, duplicates and concurrency", () => {
   it("a retry with the same answers (even with a NEW browser submission id) is deduplicated", async () => {
     const { service } = make();

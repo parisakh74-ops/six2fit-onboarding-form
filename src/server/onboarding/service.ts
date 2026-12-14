@@ -99,6 +99,16 @@ export function createOnboardingService(deps: OnboardingServiceDeps) {
     try {
       const resolved = await deps.directory.resolve(claims.subject, claims);
       if (!resolved) return err(404, "SESSION_NOT_FOUND");
+      // A link whose form is already stored opens as "already submitted" instead of an empty form that would end in a 409.
+      // Best effort: a store read failure never blocks the form (submit still deduplicates).
+      try {
+        if (await deps.store.get(subjectKey(claims))) {
+          log("onboarding.bootstrap_already_submitted", { ms: now() - startedAt });
+          return err(409, "ALREADY_SUBMITTED");
+        }
+      } catch {
+        log("onboarding.bootstrap_submitted_check_failed", {});
+      }
       // Prefill runs only AFTER authorisation and can neither grant nor deny access.
       const prefill = deps.directory.verificationGroupsFor?.(claims.subject) && deps.directory.consultationPrefill
         ? ((await deps.directory.consultationPrefill(claims.subject, claims))?.prefill ?? {})

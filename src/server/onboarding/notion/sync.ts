@@ -26,6 +26,8 @@ export type SyncOptions = {
   databaseId: string;
   /** Reads Product.Fitness for a Deal (read-only). Absent = never resolved (the form type stays empty). Throwing = try again later. */
   resolveFitness?: (dealId: string) => Promise<string | null>;
+  /** Reads the Deal's Product name (read-only) for `عنوان محصول`. Absent = left empty. Throwing = try again later. */
+  resolveProductName?: (dealId: string) => Promise<string | null>;
   uploadMaxAgeMs: number;
   /** After a lost answer to `createPage`, no second page is created before this time has passed (the page may still become visible). */
   createUnconfirmedHoldMs?: number;
@@ -106,7 +108,12 @@ export class NotionSync {
         e.fitnessResolved = true;
         await save();
       }
-      const payload = buildNotionPayload({ ...sub, productFitness: e.fitness ?? null });
+      if (!e.propertiesWritten && !e.productResolved) {
+        e.productName = sub.productName ?? (sub.dealId && this.o.resolveProductName ? await this.o.resolveProductName(sub.dealId).catch((err: unknown) => { throw new Defer((err as { code?: unknown } | null)?.code === "FORBIDDEN" ? "product_forbidden" : "product_unavailable"); }) : null);
+        e.productResolved = true;
+        await save();
+      }
+      const payload = buildNotionPayload({ ...sub, productFitness: e.fitness ?? null, productName: e.productName ?? null });
       const adopted = await this.ensurePage(e, payload.properties, save);
       if (!e.propertiesWritten) {
         await this.api.updatePage(e.pageId as string, payload.properties);

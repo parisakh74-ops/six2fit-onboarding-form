@@ -79,7 +79,11 @@ export function runtimeFromEnv(env: Record<string, string | undefined> = process
           return deal?.productId ? ((await fitnessReader.getProductFitness?.(deal.productId)) ?? null) : null;
         }
       : undefined;
-    notion = createNotionRuntime(env, storageDir, crmRuntime.workdrive?.storage, { ...(resolveFitness ? { resolveFitness } : {}), log: (event, fields) => console.info(JSON.stringify({ event, ...fields })), ...extras.notion });
+    // Read-only Deal -> Product name for the legacy `عنوان محصول` column the team uses.
+    const resolveProductName = fitnessReader
+      ? async (dealId: string): Promise<string | null> => (await fitnessReader.getDeal(dealId))?.productName ?? null
+      : undefined;
+    notion = createNotionRuntime(env, storageDir, crmRuntime.workdrive?.storage, { ...(resolveFitness ? { resolveFitness } : {}), ...(resolveProductName ? { resolveProductName } : {}), log: (event, fields) => console.info(JSON.stringify({ event, ...fields })), ...extras.notion });
   }
   const payments = new FactStore(join(storageDir, "payments"));
   const service = createOnboardingService({

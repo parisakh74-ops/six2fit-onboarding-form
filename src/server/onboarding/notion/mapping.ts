@@ -34,6 +34,7 @@ export const NP = {
   terms: "T&C",
   zohoDate: "ZOHO تاریخ تکمیل فرم",
   formType: "نوع فرم",
+  productTitle: "عنوان محصول",
   trainingPlace: "محل تمرین",
   homeEquipment: "وسایل در خانه",
   fitness: "آمادگى جسمانی",
@@ -86,6 +87,8 @@ export type NotionSubmission = {
   dealId?: string | undefined;
   /** Product.Fitness from the CRM (Normal | VIP | "VIP - Cellulite"), when resolved (D1: absent = `نوع فرم` stays empty). */
   productFitness?: string | null | undefined;
+  /** The Deal's Product name from the CRM, for the legacy `عنوان محصول` column (absent = left empty). */
+  productName?: string | null | undefined;
   /** Private WorkDrive folder permalink (staff-only link; never a public link). */
   workdriveLink?: string | undefined;
 };
@@ -276,6 +279,7 @@ export function buildNotionPayload(sub: NotionSubmission): NotionPayload {
   // scope or the entitlements; absent or unknown = left empty (nutrition-only products have no value).
   const formType = sub.productFitness ? FORM_TYPE[sub.productFitness] : undefined;
   if (formType) props[NP.formType] = { select: { name: formType } };
+  if (sub.productName && sub.productName.trim()) props[NP.productTitle] = rt(sub.productName.trim().slice(0, 300));
 
   props[NP.zohoDate] = rt(legacyZohoDate(sub.submittedAt));
   props[NP.key] = rt(sub.uniqueFormKey);

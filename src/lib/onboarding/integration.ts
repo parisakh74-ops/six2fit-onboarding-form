@@ -34,7 +34,7 @@ export async function loadBootstrap(signal?: AbortSignal): Promise<OnboardingBoo
   if (!response.ok) {
     // Identifiable, retryable prefill failures (the body carries only a code).
     const code = await response.json().then((b: { error_code?: unknown }) => (typeof b?.error_code === "string" ? b.error_code : ""), () => "");
-    if (code === "PREFILL_UNAVAILABLE" || code === "PREFILL_CONFIGURATION" || code === "LINK_REVOKED") throw new Error(code);
+    if (code === "PREFILL_UNAVAILABLE" || code === "PREFILL_CONFIGURATION" || code === "LINK_REVOKED" || code === "ALREADY_SUBMITTED") throw new Error(code);
     if (code === "INVALID_OR_EXPIRED_SESSION") throw new Error("SESSION_EXPIRED");
     throw new Error("BOOTSTRAP_UNAVAILABLE");
   }

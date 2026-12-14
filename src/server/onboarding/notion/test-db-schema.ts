@@ -7,6 +7,7 @@ export const TEST_DB_SCHEMA: Readonly<Record<string, string>> = {
   "وزن فعلی": "text",
   "روتین میان وعده": "text",
   "محل تمرین": "text",
+  "عنوان محصول": "text",
   "جنسیت": "text",
   "تمایل به استفاده مکمل": "text",
   "مدت زمان ورزش ": "text",

@@ -25,7 +25,7 @@ export type NotionRuntime = {
   reconcile(limit?: number): Promise<Array<{ outcome: SyncOutcome }>>;
 };
 
-export type NotionOverrides = { api?: NotionApi; /** Read-only Product.Fitness lookup for a Deal. */ resolveFitness?: (dealId: string) => Promise<string | null>; fetch?: typeof fetch; now?: () => number; sleep?: (ms: number) => Promise<void>; log?: Log };
+export type NotionOverrides = { api?: NotionApi; /** Read-only Product.Fitness lookup for a Deal. */ resolveFitness?: (dealId: string) => Promise<string | null>; /** Read-only Product name lookup for a Deal. */ resolveProductName?: (dealId: string) => Promise<string | null>; fetch?: typeof fetch; now?: () => number; sleep?: (ms: number) => Promise<void>; log?: Log };
 
 const memorySource = (bytes: Record<string, Uint8Array>): FileSource => ({
   fileBytes: async (key) => {
@@ -69,6 +69,7 @@ export function createNotionRuntime(env: Record<string, string | undefined>, sto
   const sync = new NotionSync(api, ledger, {
     databaseId: config.databaseId,
     ...(o.resolveFitness ? { resolveFitness: o.resolveFitness } : {}),
+    ...(o.resolveProductName ? { resolveProductName: o.resolveProductName } : {}),
     uploadMaxAgeMs: config.uploadMaxAgeMs,
     now,
     ...(o.log ? { log: o.log } : {}),
