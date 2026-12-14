@@ -22,4 +22,9 @@ describe("scripts/notion-reconcile.cjs", () => {
     for (const o of ["https://6tofit.com", "http://onboarding-staging.6tofit.com", "https://evil.example", "https://onboarding-staging.6tofit.com/x"]) expect(() => buildSignedRequest(SECRET, o, "{}", 1)).toThrow();
     expect(() => buildSignedRequest("short", "https://onboarding-staging.6tofit.com", "{}", 1)).toThrow();
   });
+  it("accepts exactly the Production host (2026-12-14) and nothing that only looks like it", () => {
+    const r = buildSignedRequest(SECRET, "https://onboarding.6tofit.com", "{}", 1);
+    expect(r.url).toBe("https://onboarding.6tofit.com/?six2fit_api=notion-reconcile");
+    for (const o of ["https://onboarding.6tofit.com.evil.example", "https://xonboarding.6tofit.com", "http://onboarding.6tofit.com", "https://onboarding.6tofit.com/x"]) expect(() => buildSignedRequest(SECRET, o, "{}", 1)).toThrow();
+  });
 });
