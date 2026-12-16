@@ -33,6 +33,7 @@ export const NP = {
   dailyActivity: "میزان فعالیت روزانه",
   referralChannel: "کانال آشنایی",
   referralFriends: "آشنایی از طریق - دوستان و خانواده",
+  referralPhone: "شماره تماس فرد معرف", // PM 2026-12-16: D3 amended, the referrer phone is shown in Notion (still never in the CRM)
   terms: "T&C",
   zohoDate: "ZOHO تاریخ تکمیل فرم",
   formType: "نوع فرم",
@@ -69,8 +70,8 @@ export const NP = {
  * the keys are NOT marked as represented, so `S2F Supplementary Answers` still holds every answer. Each entry: column -> keys
  * (strings in order, then every key matching a RegExp, sorted).
  */
-/** D3 (PM 2026-12-08): the referrer's phone is a third party's number. It is kept only in the WorkDrive JSON, never in Notion. */
-export const NEVER_IN_NOTION: ReadonlySet<string> = new Set(["ON-027.phone"]);
+/** Answer keys never written to Notion. Empty since 2026-12-16: the PM amended D3 so the referrer phone shows in its own column. */
+export const NEVER_IN_NOTION: ReadonlySet<string> = new Set<string>([]);
 
 /**
  * PM 2026-12-16: the order in which the form asks its questions (components/onboarding/steps.tsx, step by step). The supplementary
@@ -336,11 +337,12 @@ export function buildNotionPayload(sub: NotionSubmission): NotionPayload {
   setLegacy(NP.dailyActivity, "ON-13");
   // D5: the new stress question is 0..10, the legacy `استرس` is 1..5 text: not equivalent -> supplementary only (ON-18).
   // ON-027 (PM 2026-12-16): a "yes" fills the legacy referral columns the `دوستان و آشنایان` formula reads ("Friends and Family"
-  // + the referrer name, as in the legacy rows). A "no" does not tell the channel, so both stay empty. ON-027.phone: never (D3).
+  // + the referrer name, as in the legacy rows). A "no" does not tell the channel, so both stay empty. ON-027.phone: its own phone column (D3 amended 2026-12-16; never in the CRM).
   if (a["ON-027"] === "yes" && str(a["ON-027.name"])) {
     put(NP.referralChannel, rt("Friends and Family"), "ON-027");
     put(NP.referralFriends, rt(str(a["ON-027.name"])), "ON-027.name");
   }
+  if (a["ON-027"] === "yes" && str(a["ON-027.phone"])) put(NP.referralPhone, { phone_number: str(a["ON-027.phone"]) }, "ON-027.phone");
   if (a["CN-03"] === true) put(NP.terms, rt("Agreed"), "CN-03");
   if (str(a["ON-19.detail"])) put(NP.smoking, rt(str(a["ON-19.detail"])), "ON-19.detail");
   if (str(a["ON-20.detail"])) {
@@ -415,7 +417,7 @@ export function buildNotionPayload(sub: NotionSubmission): NotionPayload {
   }
 
   // --- supplementary: every answer that is not fully represented above, in form order (QUESTION_ORDER), one line each
-  //     (except NEVER_IN_NOTION: the referrer's phone, decision D3, stays only in the WorkDrive JSON).
+  //     (except NEVER_IN_NOTION keys, currently none).
   const fileKeys = new Set(Object.keys(FILE_PROPERTY));
   const lines = [`[S2F] form=onboarding scope=${sub.scope} entitlements=${sub.entitlements.join(",") || "-"} submitted_at=${sub.submittedAt}`];
   for (const key of formOrder(Object.keys(a))) {

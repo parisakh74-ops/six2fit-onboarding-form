@@ -100,6 +100,7 @@ export const TEST_DB_SCHEMA: Readonly<Record<string, string>> = {
   "نام خانوادگی": "title",
   "ایمیل": "email",
   "شماره موبایل": "phone_number",
+  "شماره تماس فرد معرف": "phone_number",
   "وزن هدف - دلخواه": "number",
   "WorkDrive Link": "url",
   "نوع فرم": "select",
