@@ -651,3 +651,16 @@ describe("referrer phone in Notion (PM 2026-12-16, D3 amended)", () => {
     expect((buildNotionPayload(no).properties as any)[NP.referralPhone]).toBeUndefined();
   });
 });
+
+describe("one column per question for the manual copy into «درخواست ها» (PM 2026-12-16)", () => {
+  it("puts the child age into the legacy pregnancy column and fills the supplement column for 'unsure'", () => {
+    const { submission } = typed();
+    const s: NotionSubmission = { ...submission, answers: { ...submission.answers, "HL-03a": "breastfeeding", "HL-03b": "6-12", "NU-21": "unsure" } };
+    const p = buildNotionPayload(s).properties as any;
+    expect(JSON.stringify(p[NP.pregnancy])).toContain("Breastfeeding - ");
+    expect(JSON.stringify(p[NP.pregnancy])).toContain("۶ تا ۱۲ ماه");
+    expect(JSON.stringify(p[NP.supplementWish])).toContain("Not sure");
+    const preg: NotionSubmission = { ...submission, answers: { ...submission.answers, "HL-03a": "pregnant" } };
+    expect(JSON.stringify((buildNotionPayload(preg).properties as any)[NP.pregnancy])).toContain('"Pregnant"');
+  });
+});

@@ -291,7 +291,7 @@ export const LEGACY: Readonly<Record<string, Readonly<Record<string, string>>>> 
     iranian: "Traditional Iranian cuisine (such as Ghormeh Sabzi, Gheymeh, Kebab, Zereshk Polo, and various mixed rice dishes)",
     intl: "International cuisine (such as grilled foods, steak, pasta, seafood, various salads, burgers, and sandwiches)",
   },
-  "NU-21": { open: "Yes", minimal: "Yes", no: "No" },
+  "NU-21": { open: "Yes", minimal: "Yes", no: "No", unsure: "Not sure" }, // unsure added 2026-12-16: one column per question for the copy into «درخواست ها»
   "HL-03a": { no: "None", pregnant: "Pregnant", breastfeeding: "Breastfeeding" },
 };
 const legacy = (key: string, code: unknown): string | undefined => (typeof code === "string" ? LEGACY[key]?.[code] : undefined);
@@ -378,6 +378,8 @@ export function buildNotionPayload(sub: NotionSubmission): NotionPayload {
 
   // --- health (HL): HL-02 is ALWAYS kept in the supplementary text too (it is only partly represented below)
   setLegacy(NP.pregnancy, "HL-03a");
+  // PM 2026-12-16: the team copies one column per question into «درخواست ها», so the child age joins the legacy pregnancy value.
+  if (a["HL-03a"] === "breastfeeding" && a["HL-03b"] !== undefined && a["HL-03b"] !== "") props[NP.pregnancy] = rt(`Breastfeeding - ${formatValue("HL-03b", a["HL-03b"])}`);
   const hl02 = a["HL-02"];
   if (Array.isArray(hl02)) {
     if (has(hl02, "heart")) props[NP.heart] = rt("بله");
