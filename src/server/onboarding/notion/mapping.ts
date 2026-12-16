@@ -31,6 +31,8 @@ export const NP = {
   gender: "جنسیت",
   mainGoal: " هدف اصلی",
   dailyActivity: "میزان فعالیت روزانه",
+  referralChannel: "کانال آشنایی",
+  referralFriends: "آشنایی از طریق - دوستان و خانواده",
   terms: "T&C",
   zohoDate: "ZOHO تاریخ تکمیل فرم",
   formType: "نوع فرم",
@@ -231,6 +233,12 @@ export function buildNotionPayload(sub: NotionSubmission): NotionPayload {
   setLegacy(NP.mainGoal, "ON-11");
   setLegacy(NP.dailyActivity, "ON-13");
   // D5: the new stress question is 0..10, the legacy `استرس` is 1..5 text: not equivalent -> supplementary only (ON-18).
+  // ON-027 (PM 2026-12-16): a "yes" fills the legacy referral columns the `دوستان و آشنایان` formula reads ("Friends and Family"
+  // + the referrer name, as in the legacy rows). A "no" does not tell the channel, so both stay empty. ON-027.phone: never (D3).
+  if (a["ON-027"] === "yes" && str(a["ON-027.name"])) {
+    put(NP.referralChannel, rt("Friends and Family"), "ON-027");
+    put(NP.referralFriends, rt(str(a["ON-027.name"])), "ON-027.name");
+  }
   if (a["CN-03"] === true) put(NP.terms, rt("Agreed"), "CN-03");
   if (str(a["ON-19.detail"])) put(NP.smoking, rt(str(a["ON-19.detail"])), "ON-19.detail");
   if (str(a["ON-20.detail"])) {

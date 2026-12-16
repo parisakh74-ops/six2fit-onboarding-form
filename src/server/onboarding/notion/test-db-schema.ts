@@ -24,6 +24,8 @@ export const TEST_DB_SCHEMA: Readonly<Record<string, string>> = {
   "توضیح الکل": "text",
   "توضیح مشکلات قلب  ؟": "text",
   "میزان فعالیت روزانه": "text",
+  "کانال آشنایی": "text",
+  "آشنایی از طریق - دوستان و خانواده": "text",
   "روتین صبحانه": "text",
   "وسایل در خانه": "text",
   "آمادگى جسمانی": "text",

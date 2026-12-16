@@ -88,6 +88,11 @@ describe("mapping", () => {
     expect(txt(withA({ "NU-05": "iranian" }), NP.foodPreference)).toMatch(/^Traditional Iranian cuisine \(such as Ghormeh Sabzi/);
     expect(txt(withA({ "ON-03": "male" }), NP.gender)).toBe("Male");
     expect(txt(withA({ "ON-13": "moderate" }), NP.dailyActivity)).toBe("Moderately Active");
+    const ref = withA({ "ON-027": "yes", "ON-027.name": "synthetic referrer", "ON-027.phone": "+15550000000" });
+    expect(txt(ref, NP.referralChannel)).toBe("Friends and Family");
+    expect(txt(ref, NP.referralFriends)).toBe("synthetic referrer");
+    expect(buildNotionPayload(ref).supplementary).not.toMatch(/synthetic referrer/);
+    expect(txt(withA({ "ON-027": "no" }), NP.referralChannel)).toBeUndefined();
     expect(txt(withA({ "TR-03": "4" }), NP.trainingDays)).toBe("4-5 times");
     expect(txt(withA({ "TR-04": "2+" }), NP.trainingDuration)).toBe("2+");
     expect(txt(withA({ "HL-03a": "no" }), NP.pregnancy)).toBe("None");
