@@ -11,7 +11,7 @@ import { validateSubmission } from "../validate";
 import { NotionHttpError } from "./api";
 import { HttpNotionApi } from "./http-api";
 import { NotionSyncLedger } from "./ledger";
-import { FILE_PROPERTY, LEGACY as LEGACY_VALUES, NP, buildNotionPayload, legacyZohoDate, richText, type NotionSubmission } from "./mapping";
+import { DETAIL_COLUMNS, FILE_PROPERTY, LEGACY as LEGACY_VALUES, NP, buildNotionPayload, legacyZohoDate, richText, type NotionSubmission } from "./mapping";
 import { MockNotion } from "./mock";
 import { NotionSync, workdriveFileLink } from "./sync";
 
@@ -28,7 +28,12 @@ const LEGACY = new Set([
   "توضیح چربی خون یا کلسترول بالا", "توضیح مشکل گوارش",
   "عکس از جلو", "عکس از پشت", "مدارک پزشکی ", "آمادگى جسمانی", "ترجیح غذاهایی | ایرانی و فرنگی",
 ]);
-const NEW_PROPS = new Set(["S2F Key", "S2F Sync Status", "WorkDrive Link", "S2F Supplementary Answers", "عکس ناحیه سلولیت", "عکس از پهلو - حالت خنثی", "عکس از پهلو - دست‌ها رو به جلو", "عکس وسیله (سایر)"]);
+const NEW_PROPS = new Set(["S2F Key", "S2F Sync Status", "WorkDrive Link", "S2F Supplementary Answers", "عکس ناحیه سلولیت", "عکس از پهلو - حالت خنثی", "عکس از پهلو - دست‌ها رو به جلو", "عکس وسیله (سایر)",
+  // legacy columns filled since 2026-12-16 (referral + detail copies), exact live names
+  "کانال آشنایی", "آشنایی از طریق - دوستان و خانواده", "توضیح جراحی", "توضیح جراحی زیبایی", "توضیح مصرف دارو", " مصرف مکمل در حال حاضر ", "توضیح احساس درد", "چه نوع  فستینگی رو تجربه کردین؟", "خوراکی‌ های مورد علاقه | نوشیدنی و اسنک ها", "نظرات تکمیلی کاربر", "تا حالا چه رژیم هایی رو گرفتین",
+  // columns added to the live database 2026-12-16
+  "شرایط سلامت", "داروی کاهش وزن / قند / اشتها", "دور کمر", "دور باسن", "ساعت خواب و بیداری", "کیفیت خواب", "استرس (۰ تا ۱۰)", "علائم گوارشی و تکرار", "غذاهای تشدیدکننده", "اشتها و ولع", "کنترل غذاخوردن", "چالش‌ها", "غذاهای نامطلوب", "غذای بیرون", "چای و قهوه", "محدودیت حرکتی", "توانایی فعلی تمرین", "واکنش شدید به غذا",
+]);
 
 function typed(overrides: Record<string, string | undefined> = {}) {
   const raw: Record<string, string> = { ...syntheticMultiFileAnswers() };
@@ -93,6 +98,14 @@ describe("mapping", () => {
     expect(txt(ref, NP.referralFriends)).toBe("synthetic referrer");
     expect(buildNotionPayload(ref).supplementary).not.toMatch(/synthetic referrer/);
     expect(txt(withA({ "ON-027": "no" }), NP.referralChannel)).toBeUndefined();
+    // Detail columns (PM 2026-12-16): readable copies; the supplementary text still holds every answer.
+    const det = withA({ "MS-02": 81, "ON-18": 7, "HL-08": "yes", "HL-08.type": "synthetic surgery", "NU-15": ["bloat"], "NU-15.freq.bloat": "daily" });
+    expect(txt(det, "دور کمر")).toBe("81");
+    expect(txt(det, "استرس (۰ تا ۱۰)")).toBe("7");
+    expect(txt(det, "توضیح جراحی")).toContain("synthetic surgery");
+    expect(txt(det, "علائم گوارشی و تکرار")).toContain("تقریباً هر روز");
+    expect(buildNotionPayload(det).supplementary).toContain("synthetic surgery");
+    for (const [col] of DETAIL_COLUMNS) expect(Object.keys(TEST_DB_SCHEMA)).toContain(col);
     expect(txt(withA({ "TR-03": "4" }), NP.trainingDays)).toBe("4-5 times");
     expect(txt(withA({ "TR-04": "2+" }), NP.trainingDuration)).toBe("2+");
     expect(txt(withA({ "HL-03a": "no" }), NP.pregnancy)).toBe("None");

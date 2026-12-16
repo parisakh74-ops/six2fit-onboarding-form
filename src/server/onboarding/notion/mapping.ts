@@ -63,6 +63,44 @@ export const NP = {
   supplementary: "S2F Supplementary Answers",
 } as const;
 
+/**
+ * PM 2026-12-16 ("Both A and B"): readable copies of supplementary answers in their own text columns. Group A fills empty legacy
+ * columns, group B uses 18 columns added to the live database on 2026-12-16 (hidden in the Copy - Paste view). These are copies:
+ * the keys are NOT marked as represented, so `S2F Supplementary Answers` still holds every answer. Each entry: column -> keys
+ * (strings in order, then every key matching a RegExp, sorted).
+ */
+export const DETAIL_COLUMNS: ReadonlyArray<readonly [string, ReadonlyArray<string | RegExp>]> = [
+  // A. existing legacy columns
+  ["توضیح جراحی", ["HL-08", "HL-08.type", "HL-08.area", "HL-08.when"]],
+  ["توضیح جراحی زیبایی", ["HL-07"]],
+  ["توضیح مصرف دارو", ["HL-04", /^HL-04\.[a-z]+\.(name|dose)$/, "HL-06", "HL-06.name"]],
+  [" مصرف مکمل در حال حاضر ", ["HL-05", "HL-05.name", "HL-05.dose", "HL-05.time", "HL-05.reason"]],
+  ["توضیح احساس درد", ["TR-08", "TR-08.location", "TR-08.onset", "TR-08.severity", "TR-08.effect"]],
+  ["چه نوع  فستینگی رو تجربه کردین؟", ["NU-08", "NU-08.start", "NU-08.end"]],
+  ["خوراکی‌ های مورد علاقه | نوشیدنی و اسنک ها", ["NU-06.drinks"]],
+  ["نظرات تکمیلی کاربر", ["NU-22", "TR-09"]],
+  ["تا حالا چه رژیم هایی رو گرفتین", ["NU-11", "NU-11.detail"]],
+  // B. columns added 2026-12-16
+  ["شرایط سلامت", ["HL-02"]],
+  ["داروی کاهش وزن / قند / اشتها", ["HL-06", "HL-06.name"]],
+  ["دور کمر", ["MS-02"]],
+  ["دور باسن", ["MS-03"]],
+  ["ساعت خواب و بیداری", ["ON-15.sleep", "ON-15.wake"]],
+  ["کیفیت خواب", ["ON-17"]],
+  ["استرس (۰ تا ۱۰)", ["ON-18"]],
+  ["علائم گوارشی و تکرار", ["NU-15", /^NU-15\.freq\./]],
+  ["غذاهای تشدیدکننده", ["NU-16"]],
+  ["اشتها و ولع", ["NU-17"]],
+  ["کنترل غذاخوردن", ["NU-18"]],
+  ["چالش‌ها", ["NU-19"]],
+  ["غذاهای نامطلوب", ["NU-04"]],
+  ["غذای بیرون", ["NU-10"]],
+  ["چای و قهوه", ["NU-14"]],
+  ["محدودیت حرکتی", ["TR-07", "TR-07.type", "TR-07.location", "TR-07.clinician"]],
+  ["توانایی فعلی تمرین", ["TR-02"]],
+  ["واکنش شدید به غذا", ["NU-02"]],
+];
+
 /** File answer key -> Notion `files` property (the three non-legacy ones are the additive schema). */
 export const FILE_PROPERTY: Readonly<Record<string, string>> = {
   "MS-05.front": "عکس از جلو",
@@ -293,6 +331,24 @@ export function buildNotionPayload(sub: NotionSubmission): NotionPayload {
   props[NP.key] = rt(sub.uniqueFormKey);
   props[NP.status] = { select: { name: SYNC_STATUS.pending } };
   if (sub.workdriveLink) props[NP.link] = { url: sub.workdriveLink };
+
+  // --- detail columns (copies; the answers also stay in the supplementary text)
+  const answered = (k: string) => {
+    const v = a[k];
+    return v !== undefined && v !== null && !(typeof v === "string" && !v.trim()) && !(Array.isArray(v) && !v.length);
+  };
+  for (const [column, spec] of DETAIL_COLUMNS) {
+    const keys: string[] = [];
+    for (const s of spec) {
+      if (typeof s === "string") { if (answered(s) && !keys.includes(s)) keys.push(s); }
+      else for (const k of Object.keys(a).filter((k) => s.test(k)).sort()) if (answered(k) && !keys.includes(k)) keys.push(k);
+    }
+    if (!keys.length) continue;
+    const text = keys.length === 1 && keys[0] === spec[0]
+      ? formatValue(keys[0]!, a[keys[0]!] as AnswerValue)
+      : keys.map((k) => `${labelOf(k)}: ${formatValue(k, a[k] as AnswerValue)}`).join("\n");
+    if (text.trim()) props[column] = rt(text);
+  }
 
   // --- supplementary: every answer that is not fully represented above, in key order, one line each.
   const fileKeys = new Set(Object.keys(FILE_PROPERTY));
