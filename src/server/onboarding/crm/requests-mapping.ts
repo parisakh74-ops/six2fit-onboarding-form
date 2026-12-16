@@ -21,8 +21,8 @@ export type RequestsRecord = Record<string, unknown>;
 
 const SEX: Record<string, string> = { male: "Male", female: "Female" };
 const ACTIVITY: Record<string, string> = { sedentary: "Option 1", light: "Option 2", moderate: "Option 3", high: "Very Active" };
-const GOAL: Record<string, string> = { lose: "Weight Reduction", muscle: "Muscle Gain" };
-const LOCATION: Record<string, string> = { home: "Home or Home Gym", homegym: "Home or Home Gym", gym_full: "Full Gym" };
+const GOAL: Record<string, string> = { lose: "Weight Reduction", muscle: "Muscle Gain", recomp: "Body Recomposition" }; // recomp value added 2026-12-16
+const LOCATION: Record<string, string> = { home: "Home or Home Gym", homegym: "Home or Home Gym", gym_basic: "Basic Gym", gym_full: "Full Gym" }; // Basic Gym added 2026-12-16
 const MEASURES: Record<string, string> = {
   "MS-02": "Abdomen_circumference",
   "MS-03": "Hip_circumference",
@@ -216,6 +216,10 @@ export function buildRequestsRecord(
   set("City_of_Residence", t255(a["ON-05"]));
   const cc = a["ON-06.cc"];
   const nn = a["ON-06.n"];
+  // PM 2026-12-16 "close the gaps": fields created in Production 2026-12-16 so every answer has its own Requests field.
+  set("Phone_Country_ISO", fit(10)(a["ON-06.iso"]));
+  if (a["ON-12.unsure"] === true) rec["Goal_Weight_Unsure"] = true;
+  if (a["MS-06.consent"] === true) rec["Cellulite_Photo_Consent"] = true;
   if (typeof cc === "string" && /^\+\d{1,4}$/.test(cc) && typeof nn === "string" && /^\d{4,15}$/.test(nn)) set("Phone", t255(cc + nn));
   set("Sleep_Quality", t255(a["ON-17"]));
   set("Stress_Level_0_10", scale010(a["ON-18"]));

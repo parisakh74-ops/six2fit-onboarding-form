@@ -150,7 +150,7 @@ describe("deterministic handling of invalid or unsupported values", () => {
       "NU-01": "other", "NU-01.other": "y".repeat(300), // 'other: ...' would exceed 255
       "NU-08.start": "25:00", "NU-08.end": "20:00", // invalid time
       "NU-02": "maybe", "NU-11": "perhaps", // neither yes nor no
-      "ON-11": "recomp", "TR-05": "gym_basic", // no picklist value
+      "ON-11": "x_goal", "TR-05": "x_place", // no picklist value
       "NU-15": ["none"], "CN-01": false, "MS-04": "yes",
     };
     const { record: rec } = buildRequestsRecord(record(answers), OPTS);
@@ -159,7 +159,7 @@ describe("deterministic handling of invalid or unsupported values", () => {
     }
     const doc = JSON.parse(rec[OPTS.rawField] as string) as { answers: Record<string, unknown> };
     expect(doc.answers["ON-02"]).toBe("17/05/1990");
-    expect(doc.answers["ON-11"]).toBe("recomp");
+    expect(doc.answers["ON-11"]).toBe("x_goal");
   });
 
   it("a record with no optional answers is still complete and valid", () => {
@@ -290,5 +290,14 @@ describe("Production Requests parity (B9, 2026-12-12)", () => {
   it("refuses instead of silently dropping a required field missing in the organisation", () => {
     const fields = new Set([...PRODUCTION_REQUESTS_FIELDS].filter((f) => f !== "Request_Status"));
     expect(() => buildRequestsRecord(record(RICH), { ...PROD_OPTS, allowedFields: fields })).toThrow(StoreError);
+  });
+});
+
+describe("Requests record: gaps closed 2026-12-16", () => {
+  it("writes recomp, gym_basic, the phone country, the goal-weight 'unsure' flag and the cellulite photo consent", () => {
+    const rec = buildRequestsRecord(record({ "ON-11": "recomp", "TR-05": "gym_basic", "ON-06.iso": "CA", "ON-12.unsure": true, "MS-06.consent": true }), OPTS).record;
+    expect(rec).toMatchObject({ Goal: "Body Recomposition", Workout_Location: "Basic Gym", Phone_Country_ISO: "CA", Goal_Weight_Unsure: true, Cellulite_Photo_Consent: true });
+    const none = buildRequestsRecord(record({}), OPTS).record;
+    for (const k of ["Phone_Country_ISO", "Goal_Weight_Unsure", "Cellulite_Photo_Consent"]) expect(Object.keys(none)).not.toContain(k);
   });
 });

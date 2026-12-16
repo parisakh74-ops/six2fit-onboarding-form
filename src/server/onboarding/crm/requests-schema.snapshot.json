@@ -54,6 +54,7 @@
     "Muscle Gain",
     "Weight Reduction",
     "Maintenance",
+    "Body Recomposition",
     "0-weight reduction",
     "1- bulk up",
     "2- steady weight"
@@ -159,7 +160,8 @@
    "picklist_actual_values": [
     "-None-",
     "Home or Home Gym",
-    "Full Gym"
+    "Full Gym",
+    "Basic Gym"
    ]
   },
   "Form_Complete": {
@@ -822,6 +824,27 @@
   "Relaxed_Arm_circumference": {
    "type": "double",
    "length": 16,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Phone_Country_ISO": {
+   "type": "text",
+   "length": 10,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Goal_Weight_Unsure": {
+   "type": "boolean",
+   "length": 5,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
+  "Cellulite_Photo_Consent": {
+   "type": "boolean",
+   "length": 5,
    "read_only": false,
    "formula": false,
    "unique": false

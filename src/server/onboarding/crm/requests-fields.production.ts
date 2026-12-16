@@ -45,7 +45,7 @@ export const PRODUCTION_REQUESTS_FIELDS: ReadonlySet<string> = new Set([
   "Photo_Front", "Photo_Left", "Photo_Right", "Physical_Condition", "Pre_Pregnancy_Weight_Kg", "Pregnancy_Breastfeeding_Status",
   "Pregnant_New_Born_Parent1", "Product", "Product_Related_To", "Product_Release_Date", "Product_Type", "Protein_Calc",
   "Purchase_Link", "Rambadi_Email", "Rambadi_Password", "Rate_your_level_of_nervous_irritability", "Recommended_Supplements", "Record_Image",
-  "Record_Status__s", "Red_Flag", "Red_Flag_Description", "Referred_by_friends_family", "Referred_by_social_media", "Referrer_Phone", "Relaxed_Arm_circumference",
+  "Record_Status__s", "Red_Flag", "Red_Flag_Description", "Referred_by_friends_family", "Referred_by_social_media", "Referrer_Phone", "Phone_Country_ISO", "Goal_Weight_Unsure", "Cellulite_Photo_Consent", "Relaxed_Arm_circumference",
   "Request_Product", "Request_Status", "Request_Type", "Restaurant_Frequency", "Review_Required", "Salt_usage",
   "Secondary_Email", "Severe_Food_Reaction", "Sex", "Sexual_Relationship", "Sexually_Active", "Shamsi_Completed_Date",
   "Shamsi_Month", "Shamsi_Release_Date", "Shamsi_Year", "Shoulder_Width", "Skin_Grab_test", "Sleep",
