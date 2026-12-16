@@ -69,6 +69,39 @@ export const NP = {
  * the keys are NOT marked as represented, so `S2F Supplementary Answers` still holds every answer. Each entry: column -> keys
  * (strings in order, then every key matching a RegExp, sorted).
  */
+/** D3 (PM 2026-12-08): the referrer's phone is a third party's number. It is kept only in the WorkDrive JSON, never in Notion. */
+export const NEVER_IN_NOTION: ReadonlySet<string> = new Set(["ON-027.phone"]);
+
+/**
+ * PM 2026-12-16: the order in which the form asks its questions (components/onboarding/steps.tsx, step by step). The supplementary
+ * text lists answers in this order. A full key (MS-07.neck) wins over its question id (MS-07); sub-keys without their own entry
+ * follow their question in key order; unknown keys go last.
+ */
+export const QUESTION_ORDER: ReadonlyArray<string> = [
+  "ON-01", "ON-02", "ON-03", "ON-04", "ON-05", "ON-06", "ON-07", "ON-08", "ON-09", "ON-11", "ON-12", "ON-027",
+  "ON-13", "ON-15", "ON-15.sleep", "ON-15.wake", "ON-17", "ON-18", "ON-19", "ON-20", "ON-21",
+  "NU-01", "NU-02", "NU-03", "NU-04", "NU-05", "NU-06", "NU-06.breakfast", "NU-06.lunch", "NU-06.dinner", "NU-06.snacks", "NU-06.drinks",
+  "NU-08", "NU-10", "NU-11", "NU-13", "NU-14", "NU-15", "NU-16", "NU-17", "NU-18", "NU-19", "NU-21", "NU-22",
+  "TR-01", "TR-02", "TR-03", "TR-04", "TR-05", "TR-06", "TR-07", "TR-08", "TR-08.location", "TR-08.onset", "TR-08.severity", "TR-08.effect", "TR-09",
+  "HL-02", "HL-03a", "ON-10", "HL-03b", "HL-04", "HL-05", "HL-06", "HL-07", "HL-08", "HL-08.type", "HL-08.area", "HL-08.when", "HL-09",
+  "MS-01", "MS-02", "MS-03", "MS-04", "MS-04.ack", "MS-05", "MS-07.neck", "MS-07.shoulder", "MS-07.chest", "MS-07.arm_relaxed",
+  "MS-07.arm_flexed", "MS-07.thigh", "MS-07.calf", "MS-07.wrist", "MS-07", "MS-06", "MS-06.consent", "CN-01", "CN-02", "CN-03",
+];
+const ORDER_INDEX = new Map(QUESTION_ORDER.map((k, i) => [k, i] as const));
+/** Sort answer keys in form order (see QUESTION_ORDER). */
+export function formOrder(keys: Iterable<string>): string[] {
+  const rank = (k: string): [number, number, string] => {
+    const exact = ORDER_INDEX.get(k);
+    if (exact !== undefined) return [exact, 0, ""];
+    const base = ORDER_INDEX.get(k.split(".")[0]!);
+    return base !== undefined ? [base, 1, k] : [Number.MAX_SAFE_INTEGER, 1, k];
+  };
+  return [...keys].sort((x, y) => {
+    const [a1, a2, a3] = rank(x), [b1, b2, b3] = rank(y);
+    return a1 - b1 || a2 - b2 || (a3 < b3 ? -1 : a3 > b3 ? 1 : 0);
+  });
+}
+
 export const DETAIL_COLUMNS: ReadonlyArray<readonly [string, ReadonlyArray<string | RegExp>]> = [
   // A. existing legacy columns
   ["توضیح جراحی", ["HL-08", "HL-08.type", "HL-08.area", "HL-08.when"]],
@@ -381,11 +414,12 @@ export function buildNotionPayload(sub: NotionSubmission): NotionPayload {
     if (text.trim()) props[column] = rt(text);
   }
 
-  // --- supplementary: every answer that is not fully represented above, in key order, one line each.
+  // --- supplementary: every answer that is not fully represented above, in form order (QUESTION_ORDER), one line each
+  //     (except NEVER_IN_NOTION: the referrer's phone, decision D3, stays only in the WorkDrive JSON).
   const fileKeys = new Set(Object.keys(FILE_PROPERTY));
   const lines = [`[S2F] form=onboarding scope=${sub.scope} entitlements=${sub.entitlements.join(",") || "-"} submitted_at=${sub.submittedAt}`];
-  for (const key of Object.keys(a).sort()) {
-    if (full.has(key) || fileKeys.has(key) || key.startsWith("__")) continue;
+  for (const key of formOrder(Object.keys(a))) {
+    if (full.has(key) || fileKeys.has(key) || key.startsWith("__") || NEVER_IN_NOTION.has(key)) continue;
     const v = a[key] as AnswerValue;
     lines.push(`${key} | ${labelOf(key)}: ${formatValue(key, v)}`);
   }

@@ -618,3 +618,36 @@ describe("detail columns cover every answer", () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe("D3: the referrer's phone never reaches Notion", () => {
+  it("is in no property and not in the supplementary text, while the referrer name is kept", async () => {
+    const { NEVER_IN_NOTION } = await import("./mapping");
+    expect(NEVER_IN_NOTION.has("ON-027.phone")).toBe(true);
+    const { submission } = typed();
+    const PHONE = "4165550123";
+    const sub: NotionSubmission = { ...submission, answers: { ...submission.answers, "ON-027": "yes", "ON-027.name": "Referrer Test", "ON-027.phone": `+1${PHONE}` } };
+    const out = buildNotionPayload(sub);
+    const all = JSON.stringify(out.properties) + out.supplementary;
+    expect(all).not.toContain(PHONE);
+    expect(out.supplementary).not.toContain("ON-027.phone");
+    expect(JSON.stringify(out.properties[NP.referralFriends])).toContain("Referrer Test");
+  });
+});
+
+describe("supplementary text follows the form order (PM 2026-12-16)", () => {
+  it("every question of the form has a place in QUESTION_ORDER", async () => {
+    const { LABELS } = await import("@/lib/onboarding/data");
+    const { QUESTION_ORDER } = await import("./mapping");
+    const known = new Set(QUESTION_ORDER);
+    const missing = Object.keys(LABELS).filter((k) => !known.has(k) && !known.has(k.split(".")[0]!));
+    expect(missing).toEqual([]);
+  });
+  it("lists answers step by step as the form asks them, not by code", async () => {
+    const { formOrder } = await import("./mapping");
+    expect(formOrder(["CN-01", "TR-03", "ON-13", "HL-03b", "ON-10", "HL-03a", "NU-01", "ON-027.name", "ON-027", "MS-07.wrist", "MS-07.neck", "ON-11"]))
+      .toEqual(["ON-11", "ON-027", "ON-027.name", "ON-13", "NU-01", "TR-03", "HL-03a", "ON-10", "HL-03b", "MS-07.neck", "MS-07.wrist", "CN-01"]);
+    const { submission } = typed();
+    const keys = buildNotionPayload(submission).supplementary.split("\n").slice(1).map((l) => l.split(" | ")[0]!);
+    expect(keys).toEqual(formOrder(keys));
+  });
+});
