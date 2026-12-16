@@ -274,7 +274,7 @@ const FORM_TYPE: Record<string, string> = { Normal: "Normal", VIP: "VIP", "VIP -
  */
 export const LEGACY: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   // `3 - عضله سازی` is a Requests option; the formula's replaceAll passes it through unchanged.
-  "ON-11": { lose: "Weight Reduction", muscle: "Muscle Gain", recomp: "3 - عضله سازی" },
+  "ON-11": { lose: "Weight Reduction", muscle: "3 - عضله سازی", recomp: "3 - عضله سازی" }, // PM 2026-12-16: new-form muscle = 3 - عضله سازی in «درخواست ها» (old "Muscle Gain" = 1 - افزایش حجم)
   "ON-13": { sedentary: "Sedentary", light: "Lightly Active", moderate: "Moderately Active", high: "Very Active" },
   "TR-01": { basic: "Beginner", gym: "Intermediate", dynamic: "Advanced" },
   "TR-03": { "3": "2-3 times", "4": "4-5 times", "5": "4-5 times", "6+": "5+" },

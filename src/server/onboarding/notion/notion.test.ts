@@ -664,3 +664,13 @@ describe("one column per question for the manual copy into «درخواست ها
     expect(JSON.stringify((buildNotionPayload(preg).properties as any)[NP.pregnancy])).toContain('"Pregnant"');
   });
 });
+
+describe("goal for the copy into «درخواست ها» (PM 2026-12-16)", () => {
+  it("new-form muscle and recomp both give 3 - عضله سازی; lose stays Weight Reduction", () => {
+    const { submission } = typed();
+    const goal = (v: string) => JSON.stringify((buildNotionPayload({ ...submission, answers: { ...submission.answers, "ON-11": v } }).properties as any)[NP.mainGoal]);
+    expect(goal("muscle")).toContain("3 - عضله سازی");
+    expect(goal("recomp")).toContain("3 - عضله سازی");
+    expect(goal("lose")).toContain("Weight Reduction");
+  });
+});
