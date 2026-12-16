@@ -276,7 +276,9 @@ export function buildRequestsRecord(
   set("Smoking_Type_Frequency", t255(a["ON-19.detail"]));
   set("Alcohol_Type_Frequency", t255(a["ON-20.detail"]));
   set("PMS_Notes", tLong(a["ON-21.note"]));
-  if (a["ON-027"] === "yes") set("Referred_by_friends_family", t255(a["ON-027.name"])); // ON-027.phone: never written (D3)
+  if (a["ON-027"] === "yes") set("Referred_by_friends_family", t255(a["ON-027.name"]));
+  // ON-027.phone (PM 2026-12-16, D3 amended): the referrer phone goes to Referrer_Phone (phone, 30), created in Production 2026-12-16.
+  if (a["ON-027"] === "yes") set("Referrer_Phone", fit(30)(a["ON-027.phone"]));
   set("Relaxed_Arm_circumference", num(a["MS-07.arm_relaxed"]));
   // health
   const conditions = codes(a["HL-02"]);

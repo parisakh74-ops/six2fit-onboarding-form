@@ -791,6 +791,13 @@
    "formula": false,
    "unique": false
   },
+  "Referrer_Phone": {
+   "type": "phone",
+   "length": 30,
+   "read_only": false,
+   "formula": false,
+   "unique": false
+  },
   "Training_Capability": {
    "type": "text",
    "length": 255,

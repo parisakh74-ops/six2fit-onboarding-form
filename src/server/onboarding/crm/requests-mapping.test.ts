@@ -222,11 +222,12 @@ describe("Requests record: PM field decisions 2026-12-08 (ONBOARDING-FIELD-DECIS
     expect(rec["Home_Equipment_List"]).toEqual(["Dumbbell", "Loop Band", "Bench", "Step", "Body Weight"]);
   });
 
-  it("never writes the referrer's phone number (D3) and writes no referrer when the answer is no", () => {
+  it("writes the referrer's phone to Referrer_Phone (D3 amended 2026-12-16) and no referrer when the answer is no", () => {
     const yes = buildRequestsRecord(record(FULL), OPTS).record;
-    expect(JSON.stringify({ ...yes, [OPTS.rawField]: "" })).not.toContain("+15550000000");
+    expect(yes["Referrer_Phone"]).toBe("+15550000000");
     const no = buildRequestsRecord(record({ ...FULL, "ON-027": "no" }), OPTS).record;
     expect(no["Referred_by_friends_family"]).toBeUndefined();
+    expect(no["Referrer_Phone"]).toBeUndefined();
   });
 
   it("'none' answers give false flags and no description", () => {

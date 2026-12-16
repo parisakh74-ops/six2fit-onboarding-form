@@ -44,7 +44,7 @@ export const FIELD_DISPOSITION: Record<string, { d: Disposition; target?: string
   "ON-21.note": { d: "direct", target: "PMS_Notes" },
   "ON-027": { d: "derived", target: "Referred_by_friends_family", note: "only when yes: the referrer name" },
   "ON-027.name": { d: "derived", target: "Referred_by_friends_family" },
-  "ON-027.phone": { d: "snapshot", note: "third-party phone number: never written to the CRM (PM decision D3)" },
+  "ON-027.phone": { d: "derived", target: "Referrer_Phone", note: "only when yes (PM 2026-12-16: D3 amended, the team needs it)" },
   // --- consent (CN)
   "CN-01": { d: "derived", target: "Information_Accuracy_Confirmed", note: "+ Information_Accuracy_At" },
   "CN-02": { d: "derived", target: "Health_Data_Consent", note: "+ Health_Consent_At" },
