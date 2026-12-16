@@ -33,6 +33,7 @@ const NEW_PROPS = new Set(["S2F Key", "S2F Sync Status", "WorkDrive Link", "S2F 
   "کانال آشنایی", "آشنایی از طریق - دوستان و خانواده", "توضیح جراحی", "توضیح جراحی زیبایی", "توضیح مصرف دارو", " مصرف مکمل در حال حاضر ", "توضیح احساس درد", "چه نوع  فستینگی رو تجربه کردین؟", "خوراکی‌ های مورد علاقه | نوشیدنی و اسنک ها", "نظرات تکمیلی کاربر", "تا حالا چه رژیم هایی رو گرفتین",
   // columns added to the live database 2026-12-16
   "شرایط سلامت", "داروی کاهش وزن / قند / اشتها", "دور کمر", "دور باسن", "ساعت خواب و بیداری", "کیفیت خواب", "استرس (۰ تا ۱۰)", "علائم گوارشی و تکرار", "غذاهای تشدیدکننده", "اشتها و ولع", "کنترل غذاخوردن", "چالش‌ها", "غذاهای نامطلوب", "غذای بیرون", "چای و قهوه", "محدودیت حرکتی", "توانایی فعلی تمرین", "واکنش شدید به غذا",
+  "کد کشور تلفن", "وزن پیش از بارداری", "وزن هدف: مطمئن نیستم", "هدف اصلی (فرم جدید)", "فعالیت روزانه (فرم جدید)", "مصرف دخانیات", "مصرف الکل", "چرخه قاعدگی", "الگوی غذایی", "سبک غذای محبوب", "نظر درباره مکمل", "حرکت‌های راحت‌تر", "روز تمرین در هفته", "زمان هر جلسه", "محل تمرین (فرم جدید)", "تجهیزات در دسترس", "بارداری / شیردهی (فرم جدید)", "اندازه‌گیری‌ها", "ارسال عکس", "رضایت عکس سلولیت", "دور گردن", "دور شانه", "دور سینه", "دور بازو (آزاد)", "دور بازو (منقبض)", "دور ران", "دور ساق", "دور مچ دست", "تأیید صحت اطلاعات", "رضایت پردازش داده سلامت",
 ]);
 
 function typed(overrides: Record<string, string | undefined> = {}) {
@@ -603,5 +604,17 @@ describe("Product.Fitness permission problem is visible, not silent", () => {
     const { submission, files } = typed();
     expect(await sync.sync({ ...submission, dealId: "6223361000127334002" }, "f".repeat(64), source(files))).toMatchObject({ status: "pending", code: "fitness_forbidden" });
     expect(api.pages).toHaveLength(0);
+  });
+});
+
+describe("detail columns cover every answer", () => {
+  it("every labelled answer key has a Notion column (legacy, detail, file) or is the referrer phone", async () => {
+    const { LABELS } = await import("@/lib/onboarding/data");
+    const { DETAIL_COLUMNS, FILE_PROPERTY } = await import("./mapping");
+    const LEGACY_FULL = new Set(["ON-01", "ON-02", "ON-03", "ON-04", "ON-05", "ON-06.cc", "ON-06.n", "ON-07", "ON-08", "ON-09.kg", "ON-12.kg", "ON-027", "ON-027.name", "ON-19.detail", "ON-20.detail", "NU-03", "NU-03.other", "NU-06.breakfast", "NU-06.lunch", "NU-06.dinner", "NU-06.snacks", "NU-13", "CN-03"]);
+    const strs = new Set(DETAIL_COLUMNS.flatMap(([, s]) => s.filter((x): x is string => typeof x === "string")));
+    const rx = DETAIL_COLUMNS.flatMap(([, s]) => s.filter((x): x is RegExp => x instanceof RegExp));
+    const missing = Object.keys(LABELS).filter((k) => k !== "ON-027.phone" && !LEGACY_FULL.has(k) && !strs.has(k) && !rx.some((r) => r.test(k)) && !FILE_PROPERTY[k]);
+    expect(missing).toEqual([]);
   });
 });
