@@ -49,18 +49,13 @@ describe("Deal guard", () => {
     expect(r.ok).toBe(true);
   });
 
-  it("refuses a Deal that still has a legacy link (test 10) and names the code", async () => {
-    const r = await setup({ persianFormLink: "https://forms.six2fit.com/?dealId=1" }).issuer.issue(DEAL);
-    expect(r).toMatchObject({ ok: false, httpStatus: 409, error_code: "LEGACY_LINK_OUTSTANDING" });
+  it("2026-12-17: a legacy link (Persian or English) no longer blocks when the guard is on", async () => {
+    expect((await setup({ persianFormLink: "https://forms.six2fit.com/?dealId=1" }).issuer.issue(DEAL)).ok).toBe(true);
+    expect((await setup({ englishFormLink: "https://forms.six2fit.com/?x", legacyLinkCleared: false }).issuer.issue(DEAL)).ok).toBe(true);
   });
 
-  it("also refuses a legacy English link, and a look-alike host", async () => {
-    expect(await setup({ englishFormLink: "https://forms.six2fit.com/?x" }).issuer.issue(DEAL)).toMatchObject({ error_code: "LEGACY_LINK_OUTSTANDING" });
-    expect(await setup({ persianFormLink: `${BASE}.evil.example/x` }).issuer.issue(DEAL)).toMatchObject({ error_code: "LEGACY_LINK_OUTSTANDING" });
-  });
-
-  it("manager override (Legacy_Link_Cleared) lets the Deal through", async () => {
-    expect((await setup({ persianFormLink: "https://forms.six2fit.com/?x", legacyLinkCleared: true }).issuer.issue(DEAL)).ok).toBe(true);
+  it("a legacy link does not bypass the other guards", async () => {
+    expect(await setup({ englishFormLink: "https://forms.six2fit.com/?x", remainingPackage: 0 }).issuer.issue(DEAL)).toMatchObject({ ok: false, error_code: "NO_REMAINING_PACKAGE" });
   });
 
   it("our own earlier link is not a legacy link (re-click works)", async () => {

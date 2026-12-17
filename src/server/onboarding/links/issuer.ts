@@ -55,7 +55,7 @@ export type IssuerDeps = {
   ttlSeconds: number;
   /**
    * Launch-minimum Deal guards (D-3 b, c). Absent = off (today's behaviour). When present:
-   *  - `LEGACY_LINK_OUTSTANDING`: the Deal still carries a form link that is not one of ours (legacy Forms link), unless a manager set `Legacy_Link_Cleared`;
+   *  - (removed 2026-12-17) a legacy Forms link on the Deal does not block; the new link replaces it;
    *  - `NO_REMAINING_PACKAGE`: `Remaining_Pacakge` is empty or <= 0;
    *  - `RECENT_COMPLETED_REQUEST`: a Request of the Deal was completed within `windowDays`.
    * A guard fact that cannot be read fails closed (503 `CRM_UNAVAILABLE`).
@@ -148,11 +148,8 @@ export function createLinkIssuer(deps: IssuerDeps) {
     const g = deps.dealGuard;
     if (!g) return null;
     try {
-      const hasForeignLink = [deal.persianFormLink, deal.englishFormLink].some((l) => typeof l === "string" && l.trim() !== "" && !l.trim().startsWith(`${baseUrl}/`) && l.trim() !== baseUrl);
-      if (hasForeignLink && deal.legacyLinkCleared !== true) {
-        log("links.legacy_outstanding");
-        return fail(409, "LEGACY_LINK_OUTSTANDING", "the deal still has a legacy form link; a manager must clear it first");
-      }
+      // 2026-12-17 (PM): a legacy Forms link on the Deal no longer blocks Create Form. Renewals of existing customers always
+      // carry one; the new link simply replaces it. LEGACY_LINK_OUTSTANDING is kept in the type for log compatibility only.
       if (deal.remainingPackage === undefined || !deps.crm.latestCompletedRequestAt) throw new CrmReadError("UNAVAILABLE");
       if (deal.remainingPackage === null || deal.remainingPackage <= 0) return fail(409, "NO_REMAINING_PACKAGE", "the deal has no remaining package");
       const completed = await deps.crm.latestCompletedRequestAt(dealId);
