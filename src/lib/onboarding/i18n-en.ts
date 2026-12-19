@@ -200,7 +200,7 @@ export const EN: Record<string, string> = {
   "حذف فایل": "Remove file",
   "جست‌وجو": "Search",
   "کشور را انتخاب کنید": "Select a country",
-  "کد کشور": "Code",
+  "کد کشور": "Country code",
   "اطلاعات قبلی": "Previous answer",
   "از": "of",
   "مورد انتخاب شده": "selected",
