@@ -4,10 +4,10 @@
  *   - the form lives at the site root `/` (TanStack file route `index.tsx`);
  *   - the signed link token is read from the query parameter `session` (`loadBootstrap` -> POST `/?six2fit_api=bootstrap&session=<token>`);
  *   - scope and entitlements are NEVER read from the URL (the optional `scope` search param is untrusted and ignored);
- *   - the UI is Persian only (`<html lang="fa" dir="rtl">`); no component reads a language parameter.
+ *   - the UI is Persian by default; `lang=en` switches it to English (read in `src/routes/index.tsx`, copy in `src/lib/onboarding/i18n-en.ts`).
  *
  * So the Persian URL is exactly `<origin>/?session=<token>`. The English URL carries the same token plus `lang=en`;
- * the frontend currently IGNORES `lang`, so it shows the Persian form (reported to the caller as `language_support.en = false`).
+ * the issuer offers it only when `SIX2FIT_ENGLISH_UI=on` (reported to the caller as `language_support.en`).
  */
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{8,1800}\.[A-Za-z0-9_-]{20,200}$/;
 

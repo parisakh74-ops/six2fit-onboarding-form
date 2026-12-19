@@ -9,10 +9,12 @@ import { loadBootstrap, submitOnboarding, type OnboardingBootstrap } from "@/lib
 import { isFileMeta } from "@/lib/onboarding/files";
 import { SUPPORT_TELEGRAM_CTA_TEXT, supportTelegramHref } from "@/lib/onboarding/support";
 import { clearDraft, loadDraft, purgeDrafts, saveDraft } from "@/lib/onboarding/draft";
+import { t, num, setLang, parseLang, displayValue } from "@/lib/onboarding/i18n";
+import { EN } from "@/lib/onboarding/i18n-en";
 import { handleOnboardingBootstrap } from "./api/onboarding/bootstrap";
 import { handleOnboardingSubmission } from "./api/onboarding/submit";
 
-const SCOPE_LABEL: Record<Scope, string> = { Diet: "برنامهٔ تغذیه", Training: "برنامهٔ تمرین", Combo: "تغذیه + تمرین", CIP: "CIP — تغذیه + تمرین" };
+const SCOPE_LABEL: Record<Scope, string> = { Diet: t("برنامهٔ تغذیه"), Training: t("برنامهٔ تمرین"), Combo: t("تغذیه + تمرین"), CIP: t("CIP — تغذیه + تمرین") };
 
 export const Route = createFileRoute("/")({
   server: {
@@ -22,35 +24,44 @@ export const Route = createFileRoute("/")({
         : handleOnboardingSubmission(request),
     },
   },
-  validateSearch: z.object({ scope: z.enum(["Diet", "Training", "Combo", "CIP"]).optional() }),
-  head: () => ({
+  validateSearch: z.object({ scope: z.enum(["Diet", "Training", "Combo", "CIP"]).optional(), lang: z.enum(["fa", "en"]).optional().catch(undefined) }),
+  head: ({ match }) => {
+    // head runs outside the component, so it reads the language from the route match instead of the module state.
+    const tr = (x: string) => (parseLang(match.search.lang) === "en" ? EN[x] ?? x : x);
+    return {
     meta: [
-      { title: "تکمیل اطلاعات برنامه | 6toFit" },
-      { name: "description", content: "فرم چندمرحله‌ای تکمیل اطلاعات برای ساخت برنامهٔ شخصی‌سازی‌شدهٔ تغذیه و تمرین 6toFit." },
-      { property: "og:title", content: "تکمیل اطلاعات برنامه | 6toFit" },
-      { property: "og:description", content: "اطلاعات خود را تکمیل کنید تا برنامهٔ شخصی‌سازی‌شدهٔ 6toFit آماده شود." },
+      { title: tr("تکمیل اطلاعات برنامه | 6toFit") },
+      { name: "description", content: tr("فرم چندمرحله‌ای تکمیل اطلاعات برای ساخت برنامهٔ شخصی‌سازی‌شدهٔ تغذیه و تمرین 6toFit.") },
+      { property: "og:title", content: tr("تکمیل اطلاعات برنامه | 6toFit") },
+      { property: "og:description", content: tr("اطلاعات خود را تکمیل کنید تا برنامهٔ شخصی‌سازی‌شدهٔ 6toFit آماده شود.") },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
-  }),
+  };
+  },
   component: Onboarding,
 });
 
-const fa = (n: number) => n.toLocaleString("fa");
+const fa = (n: number) => num(n);
 const isEmpty = (v: any) => v === undefined || v === null || v === "" || v === false || (Array.isArray(v) && !v.length);
 const ORDER = Object.keys(LABELS);
 
 function labelFor(k: string) {
-  if (LABELS[k]) return LABELS[k];
+  if (LABELS[k]) return t(LABELS[k]);
   let m = k.match(/^NU-15\.freq\.(.+)$/);
-  if (m) return `تکرار ${OPTS["NU-15"]!.find((o) => o[0] === m![1]!)?.[1] ?? ""}`;
+  if (m) return `${t("تکرار")} ${t(OPTS["NU-15"]!.find((o) => o[0] === m![1]!)?.[1] ?? "")}`;
   m = k.match(/^HL-04\.([a-z]+)\.(name|dose)$/);
-  if (m) return `${OPTS["HL-04"]!.find((o) => o[0] === m![1]!)?.[1]} — ${m[2] === "name" ? "نام" : "دوز"}`;
+  if (m) return `${t(OPTS["HL-04"]!.find((o) => o[0] === m![1]!)?.[1] ?? "")} — ${m[2] === "name" ? t("نام") : t("دوز")}`;
   return k;
 }
 const sortKey = (k: string) => { const i = ORDER.indexOf(k); return i === -1 ? ORDER.findIndex((x) => x.startsWith(k.split(".")[0]!)) + 0.5 : i; };
 
 function Onboarding() {
+  // The language is part of the link (?lang=en); it is set before any child renders so every t() call agrees.
+  const lang = parseLang(Route.useSearch().lang);
+  setLang(lang);
+  // The page shell is rendered Persian (RTL); mirror the chosen language on <html> for screen readers and native controls.
+  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === "en" ? "ltr" : "rtl"; }, [lang]);
   const [bootstrap, setBootstrap] = useState<OnboardingBootstrap | null>(null);
   const [bootstrapState, setBootstrapState] = useState<"loading" | "ready" | "error">("loading");
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
@@ -79,7 +90,7 @@ function Onboarding() {
       setBootstrapState("ready");
     }).catch((error: unknown) => {
       if ((error as Error)?.name === "AbortError") return;
-      setBootstrapError(error instanceof Error && error.message === "ALREADY_SUBMITTED" ? "اطلاعات این فرم قبلاً ثبت شده است. اگر لازم است اطلاعاتی اصلاح شود، موضوع را با پشتیبان در میان بگذارید." : error instanceof Error && error.message === "SESSION_EXPIRED" ? "این فرم منقضی شده است. برای ادامه از پشتیبان بخواهید فرم جدید برایتان ارسال کند." : error instanceof Error && error.message === "LINK_REVOKED" ? "این لینک دیگر معتبر نیست. برای ادامه از پشتیبان بخواهید لینک جدید برایتان ارسال کند." : error instanceof Error && error.message === "PREFILL_UNAVAILABLE" ? "اتصال موقتاً برقرار نشد. لطفاً چند دقیقه دیگر دوباره تلاش کنید." : error instanceof Error && error.message === "PREFILL_CONFIGURATION" ? "این فرم موقتاً در دسترس نیست. لطفاً با پشتیبان تماس بگیرید." : error instanceof Error && error.message === "BOOTSTRAP_INVALID" ? "اطلاعات شروع فرم معتبر نیست." : "لینک فرم معتبر نیست یا منقضی شده است.");
+      setBootstrapError(error instanceof Error && error.message === "ALREADY_SUBMITTED" ? t("اطلاعات این فرم قبلاً ثبت شده است. اگر لازم است اطلاعاتی اصلاح شود، موضوع را با پشتیبان در میان بگذارید.") : error instanceof Error && error.message === "SESSION_EXPIRED" ? t("این فرم منقضی شده است. برای ادامه از پشتیبان بخواهید فرم جدید برایتان ارسال کند.") : error instanceof Error && error.message === "LINK_REVOKED" ? t("این لینک دیگر معتبر نیست. برای ادامه از پشتیبان بخواهید لینک جدید برایتان ارسال کند.") : error instanceof Error && error.message === "PREFILL_UNAVAILABLE" ? t("اتصال موقتاً برقرار نشد. لطفاً چند دقیقه دیگر دوباره تلاش کنید.") : error instanceof Error && error.message === "PREFILL_CONFIGURATION" ? t("این فرم موقتاً در دسترس نیست. لطفاً با پشتیبان تماس بگیرید.") : error instanceof Error && error.message === "BOOTSTRAP_INVALID" ? t("اطلاعات شروع فرم معتبر نیست.") : t("لینک فرم معتبر نیست یا منقضی شده است."));
       setBootstrapState("error");
     });
     return () => controller.abort();
@@ -159,7 +170,7 @@ function Onboarding() {
       const e = validate(steps[i]!, a, on, ver);
       if (Object.keys(e).length) { go(i); setTimeout(() => setErrs(e), 0); return; }
     }
-    if (!bootstrap) { setBootstrapError("لینک فرم معتبر نیست یا منقضی شده است."); return; }
+    if (!bootstrap) { setBootstrapError(t("لینک فرم معتبر نیست یا منقضی شده است.")); return; }
     setSubmitError(null);
     setStatus("sending");
     const p = buildPayload();
@@ -173,11 +184,11 @@ function Onboarding() {
       setStatus("idle");
       const code = error instanceof Error ? error.message : "";
       const message = (
-        code === "SUBMISSION_CONFLICT" ? "اطلاعات این فرم قبلاً ثبت شده است. اگر لازم است اطلاعاتی اصلاح شود، موضوع را با پشتیبان در میان بگذارید."
-        : code === "LINK_REVOKED" ? "این لینک دیگر معتبر نیست. برای ادامه از پشتیبان بخواهید لینک جدید برایتان ارسال کند."
-        : code === "SESSION_EXPIRED" ? "این فرم منقضی شده است. برای ادامه از پشتیبان بخواهید فرم جدید برایتان ارسال کند."
-        : code === "SUBMISSION_INVALID" ? "برخی پاسخ‌ها معتبر نیست. لطفاً مرور نهایی را بررسی و دوباره تلاش کنید."
-        : "ثبت اطلاعات انجام نشد. پاسخ‌هایی که وارد کرده‌اید همچنان در همین صفحه است. اگر پیام موفقیت را ندیدید، چند دقیقه بعد دوباره دکمهٔ ارسال را بزنید؛ از ثبت تکراری جلوگیری می‌شود. اگر صفحه را ببندید یا بازآوری کنید، تصاویر را باید دوباره انتخاب کنید. اگر مشکل ادامه داشت با پشتیبان تماس بگیرید.");
+        code === "SUBMISSION_CONFLICT" ? t("اطلاعات این فرم قبلاً ثبت شده است. اگر لازم است اطلاعاتی اصلاح شود، موضوع را با پشتیبان در میان بگذارید.")
+        : code === "LINK_REVOKED" ? t("این لینک دیگر معتبر نیست. برای ادامه از پشتیبان بخواهید لینک جدید برایتان ارسال کند.")
+        : code === "SESSION_EXPIRED" ? t("این فرم منقضی شده است. برای ادامه از پشتیبان بخواهید فرم جدید برایتان ارسال کند.")
+        : code === "SUBMISSION_INVALID" ? t("برخی پاسخ‌ها معتبر نیست. لطفاً مرور نهایی را بررسی و دوباره تلاش کنید.")
+        : t("ثبت اطلاعات انجام نشد. پاسخ‌هایی که وارد کرده‌اید همچنان در همین صفحه است. اگر پیام موفقیت را ندیدید، چند دقیقه بعد دوباره دکمهٔ ارسال را بزنید؛ از ثبت تکراری جلوگیری می‌شود. اگر صفحه را ببندید یا بازآوری کنید، تصاویر را باید دوباره انتخاب کنید. اگر مشکل ادامه داشت با پشتیبان تماس بگیرید."));
       // Final states (already stored, revoked, expired) replace the form; anything else is shown on the review page.
       if (code === "SUBMISSION_CONFLICT" || code === "LINK_REVOKED" || code === "SESSION_EXPIRED") {
         if (bootstrap && code === "SUBMISSION_CONFLICT") clearDraft(localStorage, bootstrap.form_session_token);
@@ -195,32 +206,32 @@ function Onboarding() {
   const cur = steps[step]!;
 
   return (
-    <div dir="rtl" lang="fa" className="min-h-screen bg-surface px-4 pb-10 sm:py-10">
+    <div dir={lang === "en" ? "ltr" : "rtl"} lang={lang} className="min-h-screen bg-surface px-4 pb-10 sm:py-10">
       <div className="mx-auto w-full max-w-[760px]">
         <header ref={top} className="mb-6 flex h-16 items-center justify-between gap-3 border-b border-border sm:rounded-t-2xl sm:border sm:bg-card sm:px-6">
           <Logo />
-          <span className="text-[14px] font-medium text-foreground">تکمیل اطلاعات · {SCOPE_LABEL[scope]}</span>
+          <span className="text-[14px] font-medium text-foreground">{t("تکمیل اطلاعات ·")} {t(SCOPE_LABEL[scope])}</span>
         </header>
         <main>
-          {bootstrapState === "loading" && <Card><Notice>در حال بررسی لینک امن فرم…</Notice></Card>}
+          {bootstrapState === "loading" && <Card><Notice>{t("در حال بررسی لینک امن فرم…")}</Notice></Card>}
           {bootstrapState === "error" && <Card><Notice tone="error">{bootstrapError}</Notice></Card>}
           {bootstrapState === "ready" && status === "done" ? <Success payload={payload} /> : bootstrapState === "ready" ? (
             
             <Card>
-              <StepProgress current={step + 1} total={total} title={isReview ? "مرور نهایی" : cur.title} />
+              <StepProgress current={step + 1} total={total} title={isReview ? t("مرور نهایی") : t(cur.title)} />
               {step === 0 && !resumed && bootstrap && Object.keys(bootstrap.prefill).length > 0 && (
                 <div className="mb-5" data-testid="prefill-notice">
-                  <Notice><span>برخی پاسخ‌ها از فرم مشاورهٔ شما پر شده‌اند؛ لطفاً همه را بررسی و در صورت نیاز ویرایش کنید.</span></Notice>
+                  <Notice><span>{t("برخی پاسخ‌ها از فرم مشاورهٔ شما پر شده‌اند؛ لطفاً همه را بررسی و در صورت نیاز ویرایش کنید.")}</span></Notice>
                 </div>
               )}
               {resumed && step > 0 && (
                 <div className="mb-5">
-                  <Notice><div className="flex items-center justify-between gap-3"><span>پاسخ‌های قبلی شما بازیابی شد؛ از همین‌جا ادامه دهید.</span><GhostButton className="px-2 py-1 text-[12px]" onClick={() => setResumed(false)}>بستن</GhostButton></div></Notice>
+                  <Notice><div className="flex items-center justify-between gap-3"><span>{t("پاسخ‌های قبلی شما بازیابی شد؛ از همین‌جا ادامه دهید.")}</span><GhostButton className="px-2 py-1 text-[12px]" onClick={() => setResumed(false)}>{t("بستن")}</GhostButton></div></Notice>
                 </div>
               )}
               <div className="mb-7">
-                <h1 className="text-[24px] font-medium leading-8">{isReview ? "مرور نهایی" : cur.title}</h1>
-                <p className="mt-3 text-[16px] leading-7 text-muted-foreground">{isReview ? "پاسخ‌هایتان را بررسی کنید. برای اصلاح، روی «ویرایش» هر بخش بزنید." : cur.desc}</p>
+                <h1 className="text-[24px] font-medium leading-8">{isReview ? t("مرور نهایی") : t(cur.title)}</h1>
+                <p className="mt-3 text-[16px] leading-7 text-muted-foreground">{isReview ? t("پاسخ‌هایتان را بررسی کنید. برای اصلاح، روی «ویرایش» هر بخش بزنید.") : t(cur.desc)}</p>
               </div>
               <div key={step} className="space-y-7 animate-in fade-in duration-200">
                 {isReview && submitError && <div data-testid="submit-error"><Notice tone="error">{submitError}</Notice></div>}
@@ -228,17 +239,17 @@ function Onboarding() {
               </div>
               <div className="onboarding-actions fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card px-4 pt-3 sm:static sm:mt-7 sm:px-0 sm:pt-5">
                 <div className="mx-auto grid max-w-[696px] grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                  {isReview ? <PrimaryButton className="sm:order-3 sm:ms-auto" disabled={status === "sending"} onClick={submit}>{status === "sending" ? <><Spinner />در حال ثبت…</> : "ثبت نهایی"}</PrimaryButton> : <PrimaryButton className="sm:order-3 sm:ms-auto" onClick={next}>{step === steps.length - 1 ? "مرور نهایی" : "ادامه"}</PrimaryButton>}
-                  <GhostButton disabled={step === 0 || status === "sending"} onClick={() => go(step - 1)}>مرحلهٔ قبل</GhostButton>
-                  <GhostButton className="col-span-2 py-2 text-[13px] sm:py-3" disabled={status === "sending"} onClick={() => { if (bootstrap) saveDraft(localStorage, bootstrap.form_session_token, { a, ver, step }, Date.now()); setSavedAt(new Date()); alert("پیشرفت شما ذخیره شد. هر زمان برگردید، از همین مرحله ادامه می‌دهید."); }}>ذخیره و ادامه بعداً</GhostButton>
+                  {isReview ? <PrimaryButton className="sm:order-3 sm:ms-auto" disabled={status === "sending"} onClick={submit}>{status === "sending" ? <><Spinner />{t("در حال ثبت…")}</> : t("ثبت نهایی")}</PrimaryButton> : <PrimaryButton className="sm:order-3 sm:ms-auto" onClick={next}>{step === steps.length - 1 ? t("مرور نهایی") : t("ادامه")}</PrimaryButton>}
+                  <GhostButton disabled={step === 0 || status === "sending"} onClick={() => go(step - 1)}>{t("مرحلهٔ قبل")}</GhostButton>
+                  <GhostButton className="col-span-2 py-2 text-[13px] sm:py-3" disabled={status === "sending"} onClick={() => { if (bootstrap) saveDraft(localStorage, bootstrap.form_session_token, { a, ver, step }, Date.now()); setSavedAt(new Date()); alert(t("پیشرفت شما ذخیره شد. هر زمان برگردید، از همین مرحله ادامه می‌دهید.")); }}>{t("ذخیره و ادامه بعداً")}</GhostButton>
                 </div>
               </div>
             </Card>
           ) : null}
         </main>
         <footer className="mt-6 space-y-2 pb-36 text-center text-[12px] leading-6 text-muted-foreground sm:pb-0">
-          {status !== "done" && <p aria-live="polite">{savedAt ? "ذخیره شد" : "ذخیرهٔ خودکار"}</p>}
-          <p>این فرم جایگزین تشخیص یا درمان پزشکی نیست.</p>
+          {status !== "done" && <p aria-live="polite">{savedAt ? t("ذخیره شد") : t("ذخیرهٔ خودکار")}</p>}
+          <p>{t("این فرم جایگزین تشخیص یا درمان پزشکی نیست.")}</p>
         </footer>
       </div>
     </div>
@@ -253,10 +264,10 @@ function Review({ steps, a, prefill, on, ver, edit }: { steps: typeof STEPS; a: 
         return (
           <section key={s.id} className="q-card">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-bold">{s.title}</h3>
-              <GhostButton className="px-3 py-2 text-[13px]" onClick={() => edit(i)}>ویرایش</GhostButton>
+              <h3 className="font-bold">{t(s.title)}</h3>
+              <GhostButton className="px-3 py-2 text-[13px]" onClick={() => edit(i)}>{t("ویرایش")}</GhostButton>
             </div>
-            {keys.length === 0 ? <p className="text-sm text-muted-foreground">پاسخی ثبت نشده است.</p> : (
+            {keys.length === 0 ? <p className="text-sm text-muted-foreground">{t("پاسخی ثبت نشده است.")}</p> : (
               <dl className="divide-y">
                 {keys.map((k) => {
                   const b = k.split(".")[0]!;
@@ -264,9 +275,9 @@ function Review({ steps, a, prefill, on, ver, edit }: { steps: typeof STEPS; a: 
                     <div key={k} className="grid gap-1 py-2.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
                       <dt className="text-muted-foreground">{labelFor(k)}</dt>
                       <dd className="whitespace-pre-line font-medium">
-                        {formatValue(k, a[k])}
+                        {displayValue(k, a[k], formatValue)}
                         {ver[b] === "edited" && k === Object.keys(prefill).find((p) => p.split(".")[0]! === b) && (
-                          <span className="chip ms-2 bg-brand-soft text-brand">ویرایش‌شده</span>
+                          <span className="chip ms-2 bg-brand-soft text-brand">{t("ویرایش‌شده")}</span>
                         )}
                       </dd>
                     </div>
@@ -289,21 +300,21 @@ function Success({ payload }: { payload: any }) {
         <Check className="size-6" strokeWidth={2.2} />
       </div>
       <div>
-        <h1 className="text-xl font-bold sm:text-2xl">اطلاعات شما با موفقیت ثبت شد</h1>
-        <p className="mx-auto mt-3 max-w-[520px] text-[15px] leading-8 text-muted-foreground">تیم 6toFit برنامهٔ شخصی‌سازی‌شدهٔ شما را آماده می‌کند و به‌زودی از طریق ایمیل و پیامک خبرتان می‌کنیم.</p>
+        <h1 className="text-xl font-bold sm:text-2xl">{t("اطلاعات شما با موفقیت ثبت شد")}</h1>
+        <p className="mx-auto mt-3 max-w-[520px] text-[15px] leading-8 text-muted-foreground">{t("تیم 6toFit برنامهٔ شخصی‌سازی‌شدهٔ شما را آماده می‌کند و به‌زودی از طریق ایمیل و پیامک خبرتان می‌کنیم.")}</p>
       </div>
       {telegramHref && (
         <div className="space-y-3">
-          <p className="mx-auto max-w-[520px] text-[15px] font-semibold leading-8">{SUPPORT_TELEGRAM_CTA_TEXT}</p>
+          <p className="mx-auto max-w-[520px] text-[15px] font-semibold leading-8">{t(SUPPORT_TELEGRAM_CTA_TEXT)}</p>
           <PrimaryLink href={telegramHref} className="w-full sm:w-auto">
             <Send className="size-5" aria-hidden="true" />
-            پیام در تلگرام
+            {t("پیام در تلگرام")}
           </PrimaryLink>
         </div>
       )}
       {import.meta.env.DEV && (
         <details className="q-card text-start">
-          <summary className="cursor-pointer text-sm font-semibold">دادهٔ ارسال‌شده (JSON — فقط در توسعه)</summary>
+          <summary className="cursor-pointer text-sm font-semibold">{t("دادهٔ ارسال‌شده (JSON — فقط در توسعه)")}</summary>
           <pre dir="ltr" className="mt-3 max-h-96 overflow-auto rounded-lg bg-muted p-3 text-left text-xs leading-5">{JSON.stringify(payload, null, 2)}</pre>
         </details>
       )}

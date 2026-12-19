@@ -6,6 +6,7 @@ import { GhostButton } from "./shell";
 import { cn } from "@/lib/utils";
 import type { Opt } from "@/lib/onboarding/data";
 import { rememberFile } from "@/lib/onboarding/files";
+import { t, num, isEn } from "@/lib/onboarding/i18n";
 
 export type PrefillState = { state?: "confirmed" | "edited" | undefined; onConfirm: () => void };
 
@@ -32,7 +33,7 @@ export function Q({
 
 function PrefillBadge({ state }: PrefillState) {
   if (state === "edited") return null;
-  return <span className="chip bg-surface text-muted-foreground">اطلاعات قبلی</span>;
+  return <span className="chip bg-surface text-muted-foreground">{t("اطلاعات قبلی")}</span>;
 }
 
 export function Choice({ value, onChange, options, cols = 1 }: { value?: string; onChange: (v: string) => void; options: Opt[]; cols?: 1 | 2 | 3  | undefined}) {
@@ -71,7 +72,7 @@ export function Multi({ value, onChange, options, exclusive = [], max, cols = 1 
           </label>
         );
       })}
-      {max && <p className="text-xs text-muted-foreground">{cur.length.toLocaleString("fa")} از {max.toLocaleString("fa")} مورد انتخاب شده</p>}
+      {max && <p className="text-xs text-muted-foreground">{num(cur.length)} {t("از")} {num(max)} {t("مورد انتخاب شده")}</p>}
     </div>
   );
 }
@@ -105,7 +106,7 @@ export function Area({ value, onChange, ...p }: { value?: string; onChange: (v: 
 export function Select({ value, onChange, options, placeholder }: { value?: string; onChange: (v: string) => void; options: string[]; placeholder?: string  | undefined}) {
   return (
     <select className="field appearance-none" value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
-      <option value="" disabled>{placeholder ?? "انتخاب کنید"}</option>
+      <option value="" disabled>{placeholder ?? t("انتخاب کنید")}</option>
       {options.map((o) => <option key={o} value={o}>{o}</option>)}
     </select>
   );
@@ -122,17 +123,17 @@ export function Scale({ value, onChange, min = 0, max = 10, lo, hi, labelledBy }
   return (
     <div>
       <div className="mb-3 flex items-baseline justify-center gap-1">
-        <span className={cn("text-4xl font-bold tabular-nums", touched ? "text-brand" : "text-muted-foreground/40")}>{typeof value === "number" ? value.toLocaleString("fa") : "–"}</span>
-        <span className="text-sm text-muted-foreground">/ {max.toLocaleString("fa")}</span>
+        <span className={cn("text-4xl font-bold tabular-nums", touched ? "text-brand" : "text-muted-foreground/40")}>{typeof value === "number" ? num(value) : "–"}</span>
+        <span className="text-sm text-muted-foreground">/ {num(max)}</span>
       </div>
       {/* Until the person acts there is no answer: the thumb rests at the middle only as a starting position, so it is dimmed,
           announced as "not selected" and explained below. Nothing is stored until the control is moved or clicked. */}
-      <input type="range" dir="rtl" className="range" min={min} max={max} step={1} value={touched ? value : Math.round((min + max) / 2)}
-        data-untouched={touched ? undefined : "true"} aria-valuetext={touched ? undefined : "انتخاب نشده"}
+      <input type="range" dir={isEn() ? "ltr" : "rtl"} className="range" min={min} max={max} step={1} value={touched ? value : Math.round((min + max) / 2)}
+        data-untouched={touched ? undefined : "true"} aria-valuetext={touched ? undefined : t("انتخاب نشده")}
         aria-labelledby={labelledBy} aria-describedby={touched ? undefined : hintId}
         onChange={(e) => onChange(Number(e.target.value))} onClick={(e) => onChange(Number((e.target as HTMLInputElement).value))} />
-      <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{lo ?? min.toLocaleString("fa")}</span><span>{hi ?? max.toLocaleString("fa")}</span></div>
-      {!touched && <p id={hintId} className="mt-2 text-center text-xs text-muted-foreground">برای ثبت پاسخ، اسلایدر را حرکت دهید یا روی نوار بزنید.</p>}
+      <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{lo ?? num(min)}</span><span>{hi ?? num(max)}</span></div>
+      {!touched && <p id={hintId} className="mt-2 text-center text-xs text-muted-foreground">{t("برای ثبت پاسخ، اسلایدر را حرکت دهید یا روی نوار بزنید.")}</p>}
     </div>
   );
 }
@@ -147,8 +148,8 @@ export function FileDrop({ value, onChange, accept, maxMB, label, description, e
     if (!f) return;
     const okTypes = accept.split(",").map((s) => s.trim().toLowerCase());
     const ext = "." + (f.name.split(".").pop() ?? "").toLowerCase();
-    if (!okTypes.includes(ext)) return error?.("فرمت فایل مجاز نیست.");
-    if (f.size > maxMB * 1024 * 1024) return error?.(`حجم فایل باید کمتر از ${maxMB.toLocaleString("fa")} مگابایت باشد.`);
+    if (!okTypes.includes(ext)) return error?.(t("فرمت فایل مجاز نیست."));
+    if (f.size > maxMB * 1024 * 1024) return error?.(isEn() ? `The file must be smaller than ${maxMB} MB.` : `حجم فایل باید کمتر از ${num(maxMB)} مگابایت باشد.`);
     const meta: FileMeta = { name: f.name, size: f.size, type: f.type, status: "uploaded" };
     rememberFile(meta, f);
     onChange(meta);
@@ -160,15 +161,15 @@ export function FileDrop({ value, onChange, accept, maxMB, label, description, e
           {label && <p className="text-xs text-muted-foreground">{label}</p>}
           {description && <p className="text-xs leading-6 text-muted-foreground">{description}</p>}
           <p className="truncate text-sm font-medium" dir="ltr">{value.name}</p>
-          <p className="text-xs text-brand">بارگذاری شد · {(value.size / 1024 / 1024).toLocaleString("fa", { maximumFractionDigits: 1 })} مگابایت</p>
+          <p className="text-xs text-brand">{t("بارگذاری شد ·")} {num(value.size / 1024 / 1024, { maximumFractionDigits: 1 })} {t("مگابایت")}</p>
         </div>
-        <GhostButton aria-label="حذف فایل" className="px-3 py-2 text-[13px]" onClick={() => onChange(null)}>حذف</GhostButton>
+        <GhostButton aria-label={t("حذف فایل")} className="px-3 py-2 text-[13px]" onClick={() => onChange(null)}>{t("حذف")}</GhostButton>
       </div>
     );
   return (
     <GhostButton onClick={() => ref.current?.click()}
       className="flex w-full flex-col items-center gap-1 rounded-xl border border-border bg-surface px-4 py-6 text-center transition hover:border-brand">
-      <span className="text-sm font-medium">{label ?? "انتخاب فایل"}</span>
+      <span className="text-sm font-medium">{label ?? t("انتخاب فایل")}</span>
       {description && <span className="text-xs leading-6 text-muted-foreground">{description}</span>}
       <span className="text-xs text-muted-foreground" dir="ltr">{accept.replaceAll(".", "").toUpperCase()} · ≤ {maxMB}MB</span>
       <input ref={ref} type="file" hidden accept={accept} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
@@ -237,10 +238,10 @@ function Picker({ value, onSelect, search, render, placeholder, compact }: {
       </button>
       {open && (
         <div className="absolute inset-x-0 top-full z-30 mt-1 min-w-[16rem] rounded-xl border border-border bg-card p-2 shadow-lg">
-          <input autoFocus className="field mb-2" dir="ltr" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="جست‌وجو"
+          <input autoFocus className="field mb-2" dir="ltr" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("جست‌وجو")}
             onKeyDown={(e) => { if (e.key === "Enter" && list[0]) { e.preventDefault(); onSelect(list[0]); setOpen(false); } if (e.key === "Escape") setOpen(false); }} />
           <ul role="listbox" className="max-h-64 overflow-auto">
-            {list.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">نتیجه‌ای پیدا نشد</li>}
+            {list.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">{t("نتیجه‌ای پیدا نشد")}</li>}
             {list.map((c) => (
               <li key={c.iso} role="option" aria-selected={value?.iso === c.iso}>
                 <button type="button" className={cn("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface", value?.iso === c.iso && "bg-brand-soft text-brand")}
@@ -257,13 +258,13 @@ function Picker({ value, onSelect, search, render, placeholder, compact }: {
 }
 
 export function CountrySelect({ value, onChange }: { value?: string; onChange: (iso: string) => void }) {
-  return <Picker value={byIso(value)} onSelect={(c) => onChange(c.iso)} search={searchCountries} placeholder="کشور را انتخاب کنید" render={(c) => <>{flagOf(c.iso)} {c.fa} <span className="text-muted-foreground">{c.en}</span></>} />;
+  return <Picker value={byIso(value)} onSelect={(c) => onChange(c.iso)} search={searchCountries} placeholder={t("کشور را انتخاب کنید")} render={(c) => <>{flagOf(c.iso)} {c.fa} <span className="text-muted-foreground">{c.en}</span></>} />;
 }
 
 /** Dial-code picker; the selected country (ISO) is kept so shared codes like +1 stay unambiguous. */
 export function DialSelect({ iso, dial, onChange }: { iso?: string; dial?: string; onChange: (c: Country) => void }) {
   const cur = byIso(iso) ?? COUNTRY_LIST.find((c) => `+${c.dial}` === dial);
-  return <Picker compact value={cur} onSelect={onChange} search={searchDial} placeholder="کد کشور" render={(c) => <span dir="ltr">{flagOf(c.iso)} +{c.dial}</span>} />;
+  return <Picker compact value={cur} onSelect={onChange} search={searchDial} placeholder={t("کد کشور")} render={(c) => <span dir="ltr">{flagOf(c.iso)} +{c.dial}</span>} />;
 }
 
 export function ImageCards({ value, onChange, options, images, exclusive = [] }: { value?: string[]; onChange: (v: string[]) => void; options: Opt[]; images: Record<string, string>; exclusive?: string[] }) {
@@ -291,7 +292,7 @@ export function ImageCards({ value, onChange, options, images, exclusive = [] }:
   );
 }
 
-export const GREG_MONTHS = ["ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"];
+export const GREG_MONTHS = [t("ژانویه"), t("فوریه"), t("مارس"), t("آوریل"), t("مه"), t("ژوئن"), t("ژوئیه"), t("اوت"), t("سپتامبر"), t("اکتبر"), t("نوامبر"), t("دسامبر")];
 export const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y || 2000, m, 0)).getUTCDate();
 export function ageOn(iso: string, now = new Date()) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -329,9 +330,9 @@ export function BirthDateField({ value, onChange }: { value?: string; onChange: 
   );
   return (
     <div className="grid grid-cols-[1fr_1.4fr_1.2fr] gap-2">
-      {sel("d", "روز", Array.from({ length: maxDay }, (_, i) => [String(i + 1), (i + 1).toLocaleString("fa")]))}
-      {sel("m", "ماه", GREG_MONTHS.map((n, i) => [String(i + 1), n]))}
-      {sel("y", "سال", Array.from({ length: 101 }, (_, i) => { const y = thisYear - i; return [String(y), y.toLocaleString("fa", { useGrouping: false })]; }))}
+      {sel("d", t("روز"), Array.from({ length: maxDay }, (_, i) => [String(i + 1), num(i + 1)]))}
+      {sel("m", t("ماه"), GREG_MONTHS.map((n, i) => [String(i + 1), t(n)]))}
+      {sel("y", t("سال"), Array.from({ length: 101 }, (_, i) => { const y = thisYear - i; return [String(y), num(y, { useGrouping: false })]; }))}
     </div>
   );
 }

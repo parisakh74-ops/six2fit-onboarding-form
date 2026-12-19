@@ -17,6 +17,8 @@ export type IssuerRuntimeExtras = { crm?: CrmDealReader; links?: IssuedLinkStore
 const HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } as const;
 const unavailable = (): Response => Response.json({ error_code: "ISSUER_NOT_CONFIGURED", message: "ISSUER_NOT_CONFIGURED" }, { status: 503, headers: HEADERS });
 
+/** `SIX2FIT_ENGLISH_UI=on` offers the English link (`urls.en`, `language_support.en`). Default off, so the issuer stays Persian-only until switched on. */
+export const englishUiOn = (env: Record<string, string | undefined>): boolean => (env["SIX2FIT_ENGLISH_UI"] ?? "").trim().toLowerCase() === "on";
 /** `SIX2FIT_DEAL_GUARD=on` enables the launch-minimum Deal guards (legacy link, remaining package, recent completion). Default off. */
 export const dealGuardOn = (env: Record<string, string | undefined>): boolean => (env["SIX2FIT_DEAL_GUARD"] ?? "").trim().toLowerCase() === "on";
 const guardWindowDays = (env: Record<string, string | undefined>): number => {
@@ -77,7 +79,7 @@ export async function handleIssueLinkFromEnv(request: Request, supplied: IssuerR
       secret,
       baseUrl: req(env, "SIX2FIT_FORM_BASE_URL"),
       expectedOrgId: req(env, "SIX2FIT_EXPECTED_ORG_ID"),
-      englishUi: false,
+      englishUi: englishUiOn(env),
       ...(dealGuardOn(env) ? { dealGuard: { windowDays: guardWindowDays(env) } } : {}),
       ttlSeconds: Number(req(env, "SIX2FIT_LINK_TTL_SECONDS")),
       ...(extras.now ? { now: extras.now } : {}),
