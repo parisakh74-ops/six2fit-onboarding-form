@@ -151,7 +151,10 @@ export function createLinkIssuer(deps: IssuerDeps) {
       // 2026-12-17 (PM): a legacy Forms link on the Deal no longer blocks Create Form. Renewals of existing customers always
       // carry one; the new link simply replaces it. LEGACY_LINK_OUTSTANDING is kept in the type for log compatibility only.
       if (deal.remainingPackage === undefined || !deps.crm.latestCompletedRequestAt) throw new CrmReadError("UNAVAILABLE");
-      if (deal.remainingPackage === null || deal.remainingPackage <= 0) return fail(409, "NO_REMAINING_PACKAGE", "the deal has no remaining package");
+      // 2026-12-20 (PM, CONSULT-ONBOARDING-MAP-001): Consultation Deals carry no package, so the remaining-package guard
+      // does not apply to them; the recent-completed-request guard still does.
+      const isConsultation = (deal.productRelatedTo ?? "").trim().toLowerCase() === "consultation";
+      if (!isConsultation && (deal.remainingPackage === null || deal.remainingPackage <= 0)) return fail(409, "NO_REMAINING_PACKAGE", "the deal has no remaining package");
       const completed = await deps.crm.latestCompletedRequestAt(dealId);
       if (completed) {
         const t = Date.parse(completed);

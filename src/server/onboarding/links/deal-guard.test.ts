@@ -67,6 +67,14 @@ describe("Deal guard", () => {
     expect(await setup({ remainingPackage: null }).issuer.issue(DEAL)).toMatchObject({ error_code: "NO_REMAINING_PACKAGE" });
   });
 
+  it("2026-12-20: a Consultation Deal is exempt from the remaining-package guard only", async () => {
+    for (const rp of [null, 0, -1]) {
+      expect((await setup({ productRelatedTo: "Consultation", remainingPackage: rp }).issuer.issue(DEAL)).ok).toBe(true);
+    }
+    expect(await setup({ productRelatedTo: "Consultation", remainingPackage: -1 }, new Date(NOW - 2 * DAY).toISOString()).issuer.issue(DEAL)).toMatchObject({ error_code: "RECENT_COMPLETED_REQUEST" });
+    expect(await setup({ productRelatedTo: "Combo", remainingPackage: 0 }).issuer.issue(DEAL)).toMatchObject({ error_code: "NO_REMAINING_PACKAGE" });
+  });
+
   it("refuses when a Request was completed inside the window, allows it outside", async () => {
     expect(await setup({}, new Date(NOW - 10 * DAY).toISOString()).issuer.issue(DEAL)).toMatchObject({ ok: false, error_code: "RECENT_COMPLETED_REQUEST" });
     expect((await setup({}, new Date(NOW - 26 * DAY).toISOString()).issuer.issue(DEAL)).ok).toBe(true);
