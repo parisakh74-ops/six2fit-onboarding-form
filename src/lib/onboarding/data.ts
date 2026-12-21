@@ -137,7 +137,6 @@ const RULES: Rule[] = [
   [/^NU-/, (_a, _m, s) => hasNutrition(s)],
   [/^TR-/, (_a, _m, s) => hasTraining(s)],
   [/^ON-10$/, (a) => isFemale(a) && a["HL-03a"] === "pregnant"],
-  [/^ON-12/, (a) => a["ON-11"] === "lose"],
   [/^ON-027\./, (a) => a["ON-027"] === "yes"],
   [/^ON-19\./, (a) => a["ON-19"] === "yes"],
   [/^ON-20\./, (a) => !!a["ON-20"] && a["ON-20"] !== "none"],

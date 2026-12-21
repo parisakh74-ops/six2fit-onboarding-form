@@ -52,7 +52,9 @@ describe("server validation: rejects what the browser must never send", () => {
   });
 
   it("answers whose parent condition is not met are inactive", () => {
-    expect(codes(run(validAnswers("Combo", { "ON-12.kg": "70", "ON-11": "muscle" })))).toContain("ON-12.kg:INACTIVE_FIELD");
+    // Goal weight is asked for every goal (PM 2026-12-21): a number or "not sure" is required.
+    expect(codes(run(validAnswers("Combo", { "ON-12.kg": "70", "ON-11": "muscle" })))).not.toContain("ON-12.kg:INACTIVE_FIELD");
+    expect(codes(run(validAnswers("Combo", { "ON-12.kg": undefined, "ON-11": "muscle" })))).toContain("ON-12.kg:REQUIRED");
     expect(codes(run(validAnswers("Combo", { "HL-03b": "0-6" })))).toContain("HL-03b:INACTIVE_FIELD"); // male
     expect(codes(run(validAnswers("Combo", { "ON-21": "regular" })))).toContain("ON-21:INACTIVE_FIELD"); // male
     expect(codes(run(validAnswers("Combo", { "NU-08.start": "08:00" })))).toContain("NU-08.start:INACTIVE_FIELD");

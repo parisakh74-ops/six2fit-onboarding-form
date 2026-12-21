@@ -106,7 +106,7 @@ describe("Requests record mapping", () => {
 
   it("every structured field the adapter writes exists in the Requests schema snapshot with a compatible type, length and picklist value", async () => {
     const w = world();
-    await w.worker().submit(input({ answers: validAnswers("Combo", { "ON-11": "muscle", "ON-12.kg": undefined, "ON-13": "high", "ON-19": "yes", "ON-19.detail": "x", "ON-20": "weekly", "ON-20.detail": "y", "TR-05": "home", "TR-06": ["dumbbell"] }) }));
+    await w.worker().submit(input({ answers: validAnswers("Combo", { "ON-11": "muscle", "ON-12.kg": undefined, "ON-12.unsure": true,"ON-13": "high", "ON-19": "yes", "ON-19.detail": "x", "ON-20": "weekly", "ON-20.detail": "y", "TR-05": "home", "TR-06": ["dumbbell"] }) }));
     const rec = w.zoho.records[0] as Record<string, unknown>;
     const fields = snapshot.fields as Record<string, { type: string; length: number | null; read_only: boolean; formula: boolean; picklist_actual_values?: string[] }>;
     const ownRaw = new Set(["Onboarding_Raw_JSON", "id", "Created_Time"]);
