@@ -115,7 +115,8 @@ export function runtimeFromEnv(env: Record<string, string | undefined> = process
           afterPersist: (record, fx, persistedAt) => notion.registerAndSync(record, fx, persistedAt),
         }
       : {}),
-    log: (event, fields) => console.info(JSON.stringify({ event, ...fields })),
+    // stderr: on ShetabanHost (lsnode) only stderr reaches the app's stderr.log; stdout is dropped.
+    log: (event, fields) => console.error(JSON.stringify({ event, ...fields })),
   });
   const limit = Number(env["SIX2FIT_ONBOARDING_MAX_BODY_BYTES"]);
   return {
