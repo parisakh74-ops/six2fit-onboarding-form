@@ -5,7 +5,7 @@ import { Card, Logo, PrimaryButton, PrimaryLink, GhostButton, Spinner, Notice, S
 import { z } from "zod";
 import { STEPS, validate, type Ctx } from "@/components/onboarding/steps";
 import { LABELS, OPTS, formatValue, isActive, type Answers, type Scope } from "@/lib/onboarding/data";
-import { loadBootstrap, submitOnboarding, type OnboardingBootstrap } from "@/lib/onboarding/integration";
+import { loadBootstrap, submitOnboarding, type OnboardingBootstrap, type SubmissionIssue } from "@/lib/onboarding/integration";
 import { isFileMeta } from "@/lib/onboarding/files";
 import { SUPPORT_TELEGRAM_CTA_TEXT, supportTelegramHref } from "@/lib/onboarding/support";
 import { clearDraft, loadDraft, purgeDrafts, saveDraft } from "@/lib/onboarding/draft";
@@ -194,6 +194,23 @@ function Onboarding() {
         if (bootstrap && code === "SUBMISSION_CONFLICT") clearDraft(localStorage, bootstrap.form_session_token);
         setBootstrapError(message);
         setBootstrapState("error");
+      } else if (code === "SUBMISSION_INVALID") {
+        // Send the client to the first step holding a field the server refused and mark those fields.
+        const issues = ((error as { issues?: SubmissionIssue[] }).issues ?? []);
+        const stepOf = (path: string) => steps.findIndex((s) => s.keys.test(path) || s.keys.test(path.split(".")[0]!));
+        const target = issues.map((i) => stepOf(i.path)).filter((i) => i >= 0).sort((x, y) => x - y)[0];
+        if (target === undefined) { setSubmitError(message); }
+        else {
+          const fieldMsg = t("این پاسخ را بررسی و اصلاح کنید.");
+          const e: Record<string, string> = {};
+          for (const i of issues) if (stepOf(i.path) === target) { e[i.path] = fieldMsg; e[i.path.split(".")[0]!] = fieldMsg; }
+          go(target);
+          setTimeout(() => {
+            setErrs(e);
+            requestAnimationFrame(() => document.querySelector("[role=alert]")?.closest("section, label, div")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+          }, 0);
+          return;
+        }
       } else {
         setSubmitError(message);
       }

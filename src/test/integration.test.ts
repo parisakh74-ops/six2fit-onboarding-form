@@ -60,6 +60,12 @@ describe("browser submission", () => {
     expect(sent[2]!.headers["Idempotency-Key"]).not.toBe(sent[0]!.headers["Idempotency-Key"]);
   });
 
+  it("a 422 carries the server's field paths and codes to the UI", async () => {
+    const f = fetch as unknown as ReturnType<typeof vi.fn>;
+    f.mockResolvedValueOnce(new Response(JSON.stringify({ issues: [{ path: "ON-12", code: "REQUIRED" }, { bad: 1 }] }), { status: 422 }));
+    await expect(submitOnboarding(bootstrap, { "ON-01": "Ali" }, {})).rejects.toMatchObject({ message: "SUBMISSION_INVALID", issues: [{ path: "ON-12", code: "REQUIRED" }] });
+  });
+
   it("maps 401, 409 and 422 to distinct errors", async () => {
     const f = fetch as unknown as ReturnType<typeof vi.fn>;
     for (const [status, msg] of [[401, "SESSION_EXPIRED"], [409, "SUBMISSION_CONFLICT"], [422, "SUBMISSION_INVALID"]] as const) {

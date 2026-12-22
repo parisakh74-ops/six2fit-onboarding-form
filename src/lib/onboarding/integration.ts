@@ -92,6 +92,9 @@ function appendAnswer(form: FormData, key: string, value: unknown) {
   form.append(`answer:${key}`, String(value));
 }
 
+/** Field path + code the server returns with a 422 (never values). */
+export type SubmissionIssue = { path: string; code: string };
+
 export async function submitOnboarding(
   bootstrap: OnboardingBootstrap,
   answers: Answers,
@@ -118,7 +121,14 @@ export async function submitOnboarding(
     if (response.status === 403) throw new Error("LINK_REVOKED");
     if (response.status === 409) throw new Error("SUBMISSION_CONFLICT");
     if (response.status === 401) throw new Error("SESSION_EXPIRED");
-    if (response.status === 422) throw new Error("SUBMISSION_INVALID");
+    if (response.status === 422) {
+      const body = await response.json().catch(() => ({}));
+      const raw = (body as { issues?: unknown }).issues;
+      const issues = Array.isArray(raw)
+        ? raw.filter((i): i is SubmissionIssue => !!i && typeof i.path === "string" && typeof i.code === "string").map((i) => ({ path: i.path, code: i.code }))
+        : [];
+      throw Object.assign(new Error("SUBMISSION_INVALID"), { issues });
+    }
     throw new Error("SUBMISSION_FAILED");
   }
   const result = await response.json().catch(() => ({}));

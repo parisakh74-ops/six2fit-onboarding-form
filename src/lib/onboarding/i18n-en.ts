@@ -265,6 +265,7 @@ export const EN: Record<string, string> = {
   "برخی پاسخ‌ها معتبر نیست. لطفاً مرور نهایی را بررسی و دوباره تلاش کنید.": "Some answers are not valid. Please check the final review and try again.",
   "ثبت اطلاعات انجام نشد. پاسخ‌هایی که وارد کرده‌اید همچنان در همین صفحه است. اگر پیام موفقیت را ندیدید، چند دقیقه بعد دوباره دکمهٔ ارسال را بزنید؛ از ثبت تکراری جلوگیری می‌شود. اگر صفحه را ببندید یا بازآوری کنید، تصاویر را باید دوباره انتخاب کنید. اگر مشکل ادامه داشت با پشتیبان تماس بگیرید.": "Your form was not submitted. Your answers are still on this page. If you did not see the success message, press Submit again in a few minutes; it will not be submitted twice. If you close or reload the page, you will need to choose your photos again. If the problem continues, please contact support.",
   "مرور نهایی": "Final review",
+  "این پاسخ را بررسی و اصلاح کنید.": "Please check and correct this answer.",
   "پاسخ‌هایتان را بررسی کنید. برای اصلاح، روی «ویرایش» هر بخش بزنید.": "Review your answers. To change something, tap \"Edit\" on that section.",
   "ثبت نهایی": "Submit",
   "ادامه": "Continue",

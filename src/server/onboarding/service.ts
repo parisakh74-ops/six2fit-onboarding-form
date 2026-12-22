@@ -160,7 +160,11 @@ export function createOnboardingService(deps: OnboardingServiceDeps) {
 
     const validated = validateSubmission(input.answers, input.files, { scope: claims.scope, entitlements: claims.entitlements, now: new Date(now()) });
     if (!validated.ok) {
-      log("onboarding.rejected.invalid_payload", { issues: validated.issues.length });
+      // Field paths and codes only (schema identifiers, never answer values).
+      log("onboarding.rejected.invalid_payload", {
+        issues: validated.issues.length,
+        fields: validated.issues.slice(0, 20).map((i) => `${i.path}:${i.code}`).join(","),
+      });
       return err(422, "INVALID_PAYLOAD", { issues: validated.issues satisfies Issue[] });
     }
 
