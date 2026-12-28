@@ -1,21 +1,19 @@
 # Onboarding form - handoff (current state)
 
-Last updated: 2026-12-28, from the 2026-12-22 handoff and the launch report. No onboarding work was recorded between
-2026-12-22 and this date; **confirm the live build on the host before the next deploy**.
+Last updated: 2026-12-28, after deploying ff2afe1 to Staging and Production.
 Update this file at every pause and after every deploy. Older, more detailed records are in the CRM repository:
 `docs/forms-launch/ONBOARDING-SESSION-HANDOFF-2026-12-22.md` and `ONBOARDING-LAUNCH-REPORT-2026-12-16.md`.
 
 ## Live now
-- **Production:** `onboarding.6tofit.com`, build **e696476** since 2026-12-22 11:10 UTC, entry `index-Zw1gnGTX.js`.
+- **Production:** `onboarding.6tofit.com`, build **ff2afe1** since 2026-12-28 14:11 UTC, entry `index-CEudZrds.js`.
   Persian and English (`.htaccess` has `SetEnv SIX2FIT_ENGLISH_UI on` since 2026-12-20).
 - **Staging:** `onboarding-staging.6tofit.com`, same build, Zoho Sandbox, Notion test database, sync on.
-- **Git:** the live code is e696476. The branch `work/onboarding-d3-controls` is the same
-  commit. `main` = `origin/main` = 087c498 since 2026-12-28: e696476 plus the project setup (docs and settings only, no
-  code difference from the live build).
+- **Git:** the live code is ff2afe1 on branch `claude/project-thread-fcxr4v` (e696476 plus the project setup docs and the
+  birth date change). `main` = bb6ddaf until the PM merges that branch (ff-only).
 - **Zoho Production:** kill switch `s2f_new_onboarding_enabled` = `true` since 2026-12-16; senders
   `send_onboarding_form_v2` and `requestformondeal1` write both links, `First_Request` and `Request_Form_Sent_At` (UTC).
 - **Cron on the host:** the two Notion reconcile jobs (Production, Staging). No one-shot deploy job should exist.
-- Tests at cdf8ce3: 612 passed, 13 skipped; `tsc` clean.
+- Tests at ff2afe1: 617 passed, 12 skipped; `tsc` clean.
 
 ## Verified
 - Launch day: PM test form end to end in Production (one Request, Notion page Complete, WorkDrive folder with files
@@ -51,18 +49,20 @@ Update this file at every pause and after every deploy. Older, more detailed rec
 - Browser JavaScript approval is not in `.claude/settings.json` on purpose; the PM grants it in the app.
 - Sister project: the consult form (`D:\6ToFit-Projects\six2fit-consult-form`, same `docs/claude/` layout).
 
-## Waiting for deploy: birth date field (2026-12-28)
-- Branch `claude/project-thread-fcxr4v` (cloud session), on top of bb6ddaf. Question ON-02:
-  1. The month list shows English names (January ... December) in the Persian form too.
-  2. The Persian form has a link under the field to the converter at `https://www.time.ir` (new tab), as the old Zoho
-     form had. The English form does not show it. Requested by the PM.
-- The saved value (`YYYY-MM-DD`) is unchanged, so Zoho, Notion and the PDF are not affected. 617 tests passed, 12
-  skipped; `tsc` clean; seen in a local browser with synthetic data. **Not on Staging or Production yet.**
+## Birth date field (deployed 2026-12-28, PM approved)
+- Question ON-02: the month list shows English names in the Persian form too, and the Persian form has a link under the
+  field to the converter at `https://www.time.ir` (new tab), as the old Zoho form had. The English form has no link.
+- The saved value (`YYYY-MM-DD`) is unchanged, so Zoho, Notion and the PDF are not affected.
+- Checked on Staging and Production: build entry, all assets 200, both languages rendered with a synthetic in-page
+  bootstrap (nothing sent to the server), an invalid link still answers 401. No form was submitted for this change.
+- Package SHA-256 85ce4e30...fb6dd, the same file for both; both one-shot cron lines removed, 4 standing jobs left
+  (2 Notion reconcile, 2 consult flush).
 
 ## Rollback (Production)
 | To undo | Do |
 | --- | --- |
 | The whole new form | Zoho org variable `s2f_new_onboarding_enabled` = `false` (immediate; customers get the old form link) |
+| Build ff2afe1 | Restore `~/s2f-backups/onboarding-prod-output-pre-ff2afe1` (= e696476), restart |
 | Build e696476 | Restore `~/s2f-backups/onboarding-prod-output-pre-e696476` (= 121cf8d), restart |
 | Build 121cf8d | Restore `~/s2f-backups/onboarding-prod-output-pre-121cf8d` (= 753f414), restart |
 | English | Remove the `SetEnv SIX2FIT_ENGLISH_UI on` line (backup `~/s2f-backups/htaccess.onboarding-prod-pre-english-20261220`), restart; restore `send_onboarding_form_v2` from its Revisions tab |
