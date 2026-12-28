@@ -22,3 +22,19 @@ describe("birth date month names", () => {
     expect(saved).toBe("1990-03-17");
   });
 });
+
+describe("Persian-to-Gregorian converter link", () => {
+  afterEach(() => { cleanup(); setLang("fa"); });
+  it("opens time.ir in a new tab in the Persian form", () => {
+    render(<BirthDateField onChange={() => {}} />);
+    const link = screen.getByRole("link", { name: /شمسی به میلادی/ });
+    expect(link.getAttribute("href")).toBe("https://www.time.ir");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+  });
+  it("is not shown in the English form", () => {
+    setLang("en");
+    render(<BirthDateField onChange={() => {}} />);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+});

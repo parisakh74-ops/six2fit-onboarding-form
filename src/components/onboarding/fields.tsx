@@ -305,6 +305,9 @@ export function ageOn(iso: string, now = new Date()) {
   return age;
 }
 
+/** Persian-to-Gregorian converter shown under the birth date in the Persian form only (PM, 2026-12-28; the old Zoho form linked it too). */
+export const DATE_CONVERTER_URL = "https://www.time.ir";
+
 export function BirthDateField({ value, onChange }: { value?: string; onChange: (v: string) => void }) {
   const init = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
   const [p, setP] = React.useState({ d: init ? String(+init[3]!) : "", m: init ? String(+init[2]!) : "", y: init?.[1] ?? "" });
@@ -330,10 +333,13 @@ export function BirthDateField({ value, onChange }: { value?: string; onChange: 
     </label>
   );
   return (
-    <div className="grid grid-cols-[1fr_1.4fr_1.2fr] gap-2">
-      {sel("d", t("روز"), Array.from({ length: maxDay }, (_, i) => [String(i + 1), num(i + 1)]))}
-      {sel("m", t("ماه"), GREG_MONTHS.map((n, i) => [String(i + 1), n]))}
-      {sel("y", t("سال"), Array.from({ length: 101 }, (_, i) => { const y = thisYear - i; return [String(y), num(y, { useGrouping: false })]; }))}
-    </div>
+    <>
+      <div className="grid grid-cols-[1fr_1.4fr_1.2fr] gap-2">
+        {sel("d", t("روز"), Array.from({ length: maxDay }, (_, i) => [String(i + 1), num(i + 1)]))}
+        {sel("m", t("ماه"), GREG_MONTHS.map((n, i) => [String(i + 1), n]))}
+        {sel("y", t("سال"), Array.from({ length: 101 }, (_, i) => { const y = thisYear - i; return [String(y), num(y, { useGrouping: false })]; }))}
+      </div>
+      {isEn() ? null : <p className="text-[13px] leading-6 text-muted-foreground">تاریخ تولد میلادی‌تان را نمی‌دانید؟ <a href={DATE_CONVERTER_URL} target="_blank" rel="noopener noreferrer" className="inline-block py-1 font-semibold text-foreground underline underline-offset-4">تبدیل تاریخ شمسی به میلادی در time.ir</a></p>}
+    </>
   );
 }
