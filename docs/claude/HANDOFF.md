@@ -51,6 +51,14 @@ Update this file at every pause and after every deploy. Older, more detailed rec
 - Browser JavaScript approval is not in `.claude/settings.json` on purpose; the PM grants it in the app.
 - Sister project: the consult form (`D:\6ToFit-Projects\six2fit-consult-form`, same `docs/claude/` layout).
 
+## Waiting for deploy: birth date month names (2026-12-28)
+- Branch `claude/project-thread-fcxr4v` (cloud session), on top of bb6ddaf: the month list of the birth date question
+  (ON-02) shows English names (January ... December) in the Persian form too. The saved value (`YYYY-MM-DD`) is unchanged,
+  so Zoho, Notion and the PDF are not affected. 615 tests passed, 12 skipped; `tsc` clean; seen in a local browser with
+  synthetic data. **Not on Staging or Production yet.**
+- The old Zoho form told customers to convert their Persian birth date at `https://www.time.ir` (converter on its home
+  page). The new form has no such link; adding one is the PM's decision.
+
 ## Rollback (Production)
 | To undo | Do |
 | --- | --- |

@@ -292,7 +292,8 @@ export function ImageCards({ value, onChange, options, images, exclusive = [] }:
   );
 }
 
-export const GREG_MONTHS = [t("ژانویه"), t("فوریه"), t("مارس"), t("آوریل"), t("مه"), t("ژوئن"), t("ژوئیه"), t("اوت"), t("سپتامبر"), t("اکتبر"), t("نوامبر"), t("دسامبر")];
+/** Month names stay English in both languages (PM, 2026-12-28): the birth date is Gregorian. */
+export const GREG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y || 2000, m, 0)).getUTCDate();
 export function ageOn(iso: string, now = new Date()) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -331,7 +332,7 @@ export function BirthDateField({ value, onChange }: { value?: string; onChange: 
   return (
     <div className="grid grid-cols-[1fr_1.4fr_1.2fr] gap-2">
       {sel("d", t("روز"), Array.from({ length: maxDay }, (_, i) => [String(i + 1), num(i + 1)]))}
-      {sel("m", t("ماه"), GREG_MONTHS.map((n, i) => [String(i + 1), t(n)]))}
+      {sel("m", t("ماه"), GREG_MONTHS.map((n, i) => [String(i + 1), n]))}
       {sel("y", t("سال"), Array.from({ length: 101 }, (_, i) => { const y = thisYear - i; return [String(y), num(y, { useGrouping: false })]; }))}
     </div>
   );
