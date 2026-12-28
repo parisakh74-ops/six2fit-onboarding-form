@@ -9,8 +9,9 @@ Update this file at every pause and after every deploy. Older, more detailed rec
 - **Production:** `onboarding.6tofit.com`, build **e696476** since 2026-12-22 11:10 UTC, entry `index-Zw1gnGTX.js`.
   Persian and English (`.htaccess` has `SetEnv SIX2FIT_ENGLISH_UI on` since 2026-12-20).
 - **Staging:** `onboarding-staging.6tofit.com`, same build, Zoho Sandbox, Notion test database, sync on.
-- **Git:** `main` = `origin/main` = e696476 (checked 2026-12-28). The branch `work/onboarding-d3-controls` is the same
-  commit. This project setup is on `work/claude-project-setup`, on top of it.
+- **Git:** the live code is e696476. The branch `work/onboarding-d3-controls` is the same
+  commit. `main` = `origin/main` = 087c498 since 2026-12-28: e696476 plus the project setup (docs and settings only, no
+  code difference from the live build).
 - **Zoho Production:** kill switch `s2f_new_onboarding_enabled` = `true` since 2026-12-16; senders
   `send_onboarding_form_v2` and `requestformondeal1` write both links, `First_Request` and `Request_Form_Sent_At` (UTC).
 - **Cron on the host:** the two Notion reconcile jobs (Production, Staging). No one-shot deploy job should exist.
@@ -40,8 +41,15 @@ Update this file at every pause and after every deploy. Older, more detailed rec
 4. **PM decision:** access of the operations team to the WorkDrive folder and the View Documents button.
 5. Optional, needs the PM: remove the old Request Form button; backfill the PM's test Notion page.
 6. Keep the Notion test database in step with `src/server/onboarding/notion/test-db-schema.ts`.
-7. Local leftovers: git worktree `D:\6ToFit-Projects\six2fit-onboarding-form-claude` (this setup branch) can be removed
-   after the merge; packages are in `C:\Users\six2fit21\Six2Fit-Release\`.
+7. Local leftovers: packages are in `C:\Users\six2fit21\Six2Fit-Release\`. The setup worktree
+   `six2fit-onboarding-form-claude` was removed on 2026-12-28; the branch `work/claude-project-setup` still exists
+   locally and on origin and equals an ancestor of `main`.
+
+## Claude Code project (set up 2026-12-28)
+- This repository is meant to be the Claude Code project "Onboarding Form" in the PM's desktop app (the PM creates it;
+  not confirmed created at the time of writing).
+- Browser JavaScript approval is not in `.claude/settings.json` on purpose; the PM grants it in the app.
+- Sister project: the consult form (`D:\6ToFit-Projects\six2fit-consult-form`, same `docs/claude/` layout).
 
 ## Rollback (Production)
 | To undo | Do |
