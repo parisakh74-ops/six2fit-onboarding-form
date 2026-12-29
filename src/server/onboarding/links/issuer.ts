@@ -102,6 +102,11 @@ export const linkClaimsOf = (r: IssuedLinkRecord): LinkClaims => ({
  *
  * Reuse rule (provisional, Product decision pending): the newest link of the Deal is reused while it is unexpired,
  * unrevoked, unsubmitted and still matches the Deal's current mapping; a submitted or unresolved link stops issuance.
+ *
+ * Next cycle (BL-018, 2026-12-29): a submitted link stops issuance for its own cycle only. A caller that asks for a
+ * `renewal` (staff, Create Form) gets a new link once the Deal guards allow the next cycle. Without `renewal` (the
+ * automatic sender, which can run again on an ordinary Deal edit) a submitted link still always stops, so no customer
+ * is e-mailed a next-cycle form by accident.
  */
 export function createLinkIssuer(deps: IssuerDeps) {
   const now = deps.now ?? (() => Date.now());
@@ -131,10 +136,10 @@ export function createLinkIssuer(deps: IssuerDeps) {
 
   /** One issuance per Deal at a time inside this process (a second process still relies on the registry's compare-and-set). */
   const chains = new Map<string, Promise<unknown>>();
-  function issue(dealIdInput: unknown): Promise<IssueResult> {
+  function issue(dealIdInput: unknown, options: { renewal?: boolean } = {}): Promise<IssueResult> {
     if (typeof dealIdInput !== "string" || !DEAL_ID.test(dealIdInput)) return Promise.resolve(fail(400, "INVALID_DEAL_ID", "invalid deal id"));
     const key = dealIdInput;
-    const run = (chains.get(key) ?? Promise.resolve()).catch(() => undefined).then(() => issueOne(key));
+    const run = (chains.get(key) ?? Promise.resolve()).catch(() => undefined).then(() => issueOne(key, options.renewal === true));
     chains.set(key, run);
     void run.finally(() => {
       if (chains.get(key) === run) chains.delete(key);
@@ -144,7 +149,7 @@ export function createLinkIssuer(deps: IssuerDeps) {
 
 
   /** Deal guards (D-3 b, c). Returns a refusal, or null when the Deal may get a link. Read-only. */
-  async function guardRefusal(deal: DealView, dealId: string): Promise<IssueResult | null> {
+  async function guardRefusal(deal: DealView, dealId: string, noneCompleted?: () => IssueResult): Promise<IssueResult | null> {
     const g = deps.dealGuard;
     if (!g) return null;
     try {
@@ -156,6 +161,7 @@ export function createLinkIssuer(deps: IssuerDeps) {
       const isConsultation = (deal.productRelatedTo ?? "").trim().toLowerCase() === "consultation";
       if (!isConsultation && (deal.remainingPackage === null || deal.remainingPackage <= 0)) return fail(409, "NO_REMAINING_PACKAGE", "the deal has no remaining package");
       const completed = await deps.crm.latestCompletedRequestAt(dealId);
+      if (!completed && noneCompleted) return noneCompleted();
       if (completed) {
         const t = Date.parse(completed);
         if (!Number.isFinite(t)) throw new CrmReadError("UNAVAILABLE");
@@ -168,7 +174,21 @@ export function createLinkIssuer(deps: IssuerDeps) {
     }
   }
 
-  async function issueOne(dealId: string): Promise<IssueResult> {
+  /**
+   * May the Deal open its next cycle after `latest` was submitted? Returns null = yes, otherwise the refusal. Needs all of:
+   * the Deal guards on, a package Deal (a Consultation has no cycles), the submission older than the window by OUR ledger
+   * (the CRM search lags and could still show only the previous cycle), and a completed Request in the CRM.
+   */
+  async function nextCycleRefusal(deal: DealView, dealId: string, latest: IssuedLinkRecord): Promise<IssueResult | null> {
+    const g = deps.dealGuard;
+    const submitted = () => fail(409, "ALREADY_SUBMITTED", "a link of this deal was already submitted", { jti: latest.jti });
+    if (!g || !deps.submissions.submittedAt || (deal.productRelatedTo ?? "").trim().toLowerCase() === "consultation") return submitted();
+    const at = await deps.submissions.submittedAt(latest);
+    if (at === null || !Number.isFinite(at) || now() - at < g.windowDays * 86_400_000) return submitted();
+    return guardRefusal(deal, dealId, submitted);
+  }
+
+  async function issueOne(dealId: string, renewal: boolean): Promise<IssueResult> {
 
     let deal: DealView | null;
     let contact: ContactView | null = null;
@@ -200,13 +220,13 @@ export function createLinkIssuer(deps: IssuerDeps) {
         const latest = await deps.links.latestFor(dealId);
         if (latest) {
           const state = await deps.submissions.statusFor(latest);
-          if (state === "submitted") return fail(409, "ALREADY_SUBMITTED", "a link of this deal was already submitted", { jti: latest.jti });
+          if (state === "submitted" && !renewal) return fail(409, "ALREADY_SUBMITTED", "a link of this deal was already submitted", { jti: latest.jti });
           if (state === "unresolved") return fail(409, "SUBMISSION_UNRESOLVED", "a submission of this deal is unresolved", { jti: latest.jti });
-          const refusal = await guardRefusal(deal, dealId);
+          const refusal = state === "submitted" ? await nextCycleRefusal(deal, dealId, latest) : await guardRefusal(deal, dealId);
           if (refusal) return refusal;
           const stillMatches = latest.scope === mapping.scope && latest.product_id === deal.productId && latest.entitlements.join(",") === entitlements.join(",");
           const unexpired = latest.exp > Math.floor(now() / 1000) + 60;
-          if (unexpired && stillMatches && !(await deps.isRevoked(latest.jti))) {
+          if (state !== "submitted" && unexpired && stillMatches && !(await deps.isRevoked(latest.jti))) {
             log("links.reused");
             return respond("reused", latest);
           }
@@ -228,7 +248,7 @@ export function createLinkIssuer(deps: IssuerDeps) {
           ...(deal.productRelatedTo && deal.productRelatedTo.length <= 255 ? { product_related_to: deal.productRelatedTo } : {}),
         };
         if (await deps.links.tryRecord(record, latest?.jti ?? null)) {
-          log("links.issued");
+          log("links.issued", { renewal: renewal && latest !== null });
           return respond("issued", record);
         }
         // Lost the race to a concurrent click: re-read and reuse that link.

@@ -300,6 +300,7 @@ describe("link reuse and lifecycle (provisional rule)", () => {
     expect(await reader.statusFor(record)).toBe("unresolved");
     await ledger.update({ ...base, state: "created", crm_id: "100000001" });
     expect(await reader.statusFor(record)).toBe("submitted");
+    expect(await reader.submittedAt(record)).toBe(NOW);
     await ledger.update({ ...base, state: "released" });
     expect(await reader.statusFor(record)).toBe("none");
   });
@@ -350,6 +351,13 @@ describe("the internal endpoint", () => {
     expect((await handleIssueLink(request({ body: "not json" }), d)).status).toBe(400);
     expect((await handleIssueLink(request({ body: JSON.stringify({ deal_id: DEAL, email: PII.email }) }), d)).status).toBe(400);
     expect((await handleIssueLink(request({ body: JSON.stringify({ deal_id: "abc" }) }), d)).status).toBe(400);
+    // `renewal` is the only other key, and only as a boolean
+    expect((await handleIssueLink(request({ body: JSON.stringify({ deal_id: DEAL, renewal: "yes" }) }), d)).status).toBe(400);
+    const seen: unknown[] = [];
+    const spy = { ...d, issuer: { issue: async (_id: unknown, o?: { renewal?: boolean }) => { seen.push(o?.renewal); return d.issuer.issue(DEAL); } } };
+    await handleIssueLink(request({ body: JSON.stringify({ deal_id: DEAL, renewal: true }) }), spy);
+    await handleIssueLink(request(), spy);
+    expect(seen).toEqual([true, false]);
   });
 
   it("maps issuer errors to the staff-facing status codes", async () => {

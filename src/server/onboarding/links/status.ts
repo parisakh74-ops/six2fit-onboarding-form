@@ -18,6 +18,11 @@ export class LedgerSubmissionStatusReader implements SubmissionStatusReader {
     if (!entry || entry.state === "released") return "none";
     return entry.state === "created" ? "submitted" : "unresolved";
   }
+
+  async submittedAt(link: IssuedLinkRecord): Promise<number | null> {
+    const entry = await this.ledger.current(subjectKey(linkClaimsOf(link)));
+    return entry?.state === "created" ? entry.updated : null;
+  }
 }
 
 /**

@@ -6,6 +6,7 @@ import { buildDailyLinkReport } from "./daily-report";
 import { createLinkIssuer } from "./issuer";
 import { ExplicitProductMap } from "./product-map";
 import { InMemoryIssuedLinkStore } from "./status";
+import { verifyLinkToken } from "../tokens";
 import type { ContactView, CrmDealReader, DealView, IssuedLinkRecord, LinkSubmissionStatus, SubmissionStatusReader } from "./types";
 
 const BASE = "https://onboarding-staging.6tofit.com";
@@ -17,16 +18,21 @@ const NOW = Date.UTC(2026, 11, 7, 12, 0, 0);
 const DAY = 86_400_000;
 
 function setup(deal: Partial<DealView> = {}, completedAt: string | null = null, guard: { windowDays: number } | null = { windowDays: 25 }) {
+  const facts = { completedAt, submittedAt: null as number | null, now: NOW, prior: false };
   const view: DealView = { id: DEAL, orgId: ORG, contactId: CONTACT, productId: PRODUCT, productName: "P", productRelatedTo: null, remainingPackage: 3, legacyLinkCleared: false, ...deal };
   const crm: CrmDealReader = {
     getDeal: async () => view,
     getContact: async (): Promise<ContactView> => ({ id: CONTACT, email: "x@example.invalid", phone: null, mobile: null }),
-    hasPriorRequests: async () => false,
-    latestCompletedRequestAt: async () => completedAt,
+    hasPriorRequests: async () => facts.prior,
+    latestCompletedRequestAt: async () => facts.completedAt,
   };
   const links = new InMemoryIssuedLinkStore();
-  const status: { state: LinkSubmissionStatus } = { state: "none" };
-  const submissions: SubmissionStatusReader = { statusFor: async () => status.state };
+  const status: { state: LinkSubmissionStatus; jti?: string } = { state: "none" };
+  const submissions: SubmissionStatusReader = {
+    // Only the first link is submitted; later links are new.
+    statusFor: async (l) => (status.state === "submitted" && l.jti !== status.jti ? "none" : status.state),
+    submittedAt: async () => facts.submittedAt,
+  };
   const issuer = createLinkIssuer({
     crm,
     products: new ExplicitProductMap({ [PRODUCT]: { scope: "Combo", entitlements: [] } }),
@@ -37,10 +43,19 @@ function setup(deal: Partial<DealView> = {}, completedAt: string | null = null, 
     baseUrl: BASE,
     expectedOrgId: ORG,
     ttlSeconds: 14 * 86400,
-    now: () => NOW,
+    now: () => facts.now,
     ...(guard ? { dealGuard: guard } : {}),
   });
-  return { issuer, links, status };
+  /** Issues the first link, marks it submitted at NOW and moves the clock `days` ahead. */
+  const submitFirst = async (days: number) => {
+    const a = await issuer.issue(DEAL);
+    if (!a.ok) throw new Error("unreachable");
+    status.state = "submitted";
+    status.jti = a.jti;
+    Object.assign(facts, { submittedAt: NOW, completedAt: new Date(NOW).toISOString(), now: NOW + days * DAY, prior: true });
+    return a;
+  };
+  return { issuer, links, status, facts, view, submitFirst };
 }
 
 describe("Deal guard", () => {
@@ -89,6 +104,7 @@ describe("Deal guard", () => {
     const w = setup();
     expect((await w.issuer.issue(DEAL)).ok).toBe(true);
     w.status.state = "submitted";
+    w.status.jti = (await w.links.latestFor(DEAL))?.jti as string;
     expect(await w.issuer.issue(DEAL)).toMatchObject({ ok: false, error_code: "ALREADY_SUBMITTED" });
   });
 
@@ -96,6 +112,89 @@ describe("Deal guard", () => {
     const w = setup({ remainingPackage: 0 });
     await w.issuer.issue(DEAL);
     expect(w.links.count(DEAL)).toBe(0);
+  });
+});
+
+describe("next cycle after a submitted link (BL-018)", () => {
+  const renew = { renewal: true };
+
+  it("a renewal after the window issues a NEW link, not a first request; clicking again reuses it", async () => {
+    const w = setup();
+    const a = await w.submitFirst(26);
+    const b = await w.issuer.issue(DEAL, renew);
+    if (!b.ok) throw new Error(b.error_code);
+    expect([b.status, b.jti === a.jti, b.is_first_request]).toEqual(["issued", false, false]);
+    const token = new URL(b.urls.fa).searchParams.get("session") as string;
+    expect(verifyLinkToken(token, SECRET, w.facts.now)).toMatchObject({ jti: b.jti, isFirstRequest: false });
+    expect(await w.issuer.issue(DEAL, renew)).toMatchObject({ ok: true, status: "reused", jti: b.jti });
+    expect(w.links.count(DEAL)).toBe(2);
+  });
+
+  it("two simultaneous renewal clicks give one new link", async () => {
+    const w = setup();
+    await w.submitFirst(26);
+    const [a, b] = await Promise.all([w.issuer.issue(DEAL, renew), w.issuer.issue(DEAL, renew)]);
+    if (!a.ok || !b.ok) throw new Error("unreachable");
+    expect(a.jti).toBe(b.jti);
+    expect(w.links.count(DEAL)).toBe(2);
+  });
+
+  it("the window opens exactly at 25 days", async () => {
+    const early = setup();
+    await early.submitFirst(24.99);
+    expect(await early.issuer.issue(DEAL, renew)).toMatchObject({ ok: false, error_code: "ALREADY_SUBMITTED" });
+    const due = setup();
+    await due.submitFirst(25);
+    expect((await due.issuer.issue(DEAL, renew)).ok).toBe(true);
+  });
+
+  it("without renewal (automatic sender) a submitted link always stops", async () => {
+    const w = setup();
+    await w.submitFirst(200);
+    expect(await w.issuer.issue(DEAL)).toMatchObject({ ok: false, error_code: "ALREADY_SUBMITTED" });
+    expect(w.links.count(DEAL)).toBe(1);
+  });
+
+  it("no remaining package: refused with its own reason", async () => {
+    const w = setup();
+    await w.submitFirst(26);
+    w.view.remainingPackage = 0;
+    expect(await w.issuer.issue(DEAL, renew)).toMatchObject({ ok: false, error_code: "NO_REMAINING_PACKAGE" });
+  });
+
+  it("a newer Request completed on another path blocks the cycle", async () => {
+    const w = setup();
+    await w.submitFirst(40);
+    w.facts.completedAt = new Date(NOW + 30 * DAY).toISOString();
+    expect(await w.issuer.issue(DEAL, renew)).toMatchObject({ ok: false, error_code: "RECENT_COMPLETED_REQUEST" });
+  });
+
+  it("CRM search lag: a fresh submission in our ledger blocks although the CRM still shows only the old Request", async () => {
+    const w = setup();
+    await w.submitFirst(60);
+    w.facts.submittedAt = w.facts.now - 60_000;
+    expect(await w.issuer.issue(DEAL, renew)).toMatchObject({ ok: false, error_code: "ALREADY_SUBMITTED" });
+  });
+
+  it("stays closed without a completed Request, a submission time, the guards, or for a Consultation", async () => {
+    const noRequest = setup();
+    await noRequest.submitFirst(26);
+    noRequest.facts.completedAt = null;
+    const noTime = setup();
+    await noTime.submitFirst(26);
+    noTime.facts.submittedAt = null;
+    const noGuard = setup({}, null, null);
+    await noGuard.submitFirst(26);
+    const consult = setup({ productRelatedTo: "Consultation", remainingPackage: null });
+    await consult.submitFirst(26);
+    for (const w of [noRequest, noTime, noGuard, consult]) expect(await w.issuer.issue(DEAL, renew)).toMatchObject({ ok: false, error_code: "ALREADY_SUBMITTED" });
+  });
+
+  it("an unresolved submission still stops a renewal", async () => {
+    const w = setup();
+    await w.submitFirst(26);
+    w.status.state = "unresolved";
+    expect(await w.issuer.issue(DEAL, renew)).toMatchObject({ ok: false, error_code: "SUBMISSION_UNRESOLVED" });
   });
 });
 

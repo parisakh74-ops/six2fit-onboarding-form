@@ -29,6 +29,20 @@ Update this file at every pause and after every deploy. Older, more detailed rec
 4. `Request_Form_Sent_At` equals the Deal's modified time on sends after the 2026-12-19 fix.
 5. A real refused submission appears in `~/onboarding-prod/stderr.log` as `onboarding.rejected.invalid_payload`.
 
+## In progress: next-cycle links (BL-018, branch `work/renewal-cycle-links`, NOT deployed)
+- **Problem:** the issuer refused every new link once the Deal's latest link was submitted, so Create Form could not give
+  a customer the form of the next month. First affected Production Deal: 2027-01-13 (25 days after 2026-12-19).
+- **Change:** the issuer request accepts an optional `"renewal": true`. With it, a submitted link no longer blocks when all
+  hold: Deal guards on, not a Consultation, our ledger settled the submission at least the guard window (25 days) ago,
+  the newest completed Request in Zoho is at least as old, `Remaining_Pacakge` > 0. The new link has its own id, so it
+  gives its own Request; the submitted link stays closed.
+- **Without `renewal` nothing changes.** `send_onboarding_form_v2` must NOT send it: that rule can run again on an
+  ordinary Deal edit and would e-mail customers a next-cycle form.
+- **Deploy order:** server build first, then `payload.put("renewal",true);` after the `deal_id` line in
+  `requestformondeal1`. The old server answers 400 to the extra key, so never the other way round. Rollback in reverse.
+- **To check on Staging / CA Dev:** the Deluge map prints the value as a bare `true` (the server refuses a string);
+  a second cycle end to end; `send_onboarding_form_v2` still refused on a submitted Deal.
+
 ## Open items
 1. **CA Dev:** function `Send_Onboarding_Form` (id 1437139000000028060) still holds a test copy. The original is in
    Chrome localStorage of the crmsandbox origin, key `s2f_bak_send_onboarding_form_20261219`. Restore it when Chrome is

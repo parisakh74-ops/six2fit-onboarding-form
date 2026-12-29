@@ -112,4 +112,6 @@ export type LinkSubmissionStatus = "none" | "submitted" | "unresolved";
 /** State of the submission made with a given link, derived from the onboarding ledger (not from the browser). */
 export interface SubmissionStatusReader {
   statusFor(link: IssuedLinkRecord): Promise<LinkSubmissionStatus>;
+  /** When the submission made with this link was settled (epoch ms); `null` = not submitted. A reader without it cannot open a next cycle. */
+  submittedAt?(link: IssuedLinkRecord): Promise<number | null>;
 }

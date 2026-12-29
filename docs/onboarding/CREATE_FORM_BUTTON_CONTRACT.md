@@ -29,6 +29,10 @@ Status: **local implementation and mock tests only.** The CRM button, its Functi
 - Token: existing **v2** contract (`deal_id`, `jti`, `scope`, `entitlements`, `exp`, `is_first_request`, `product_related_to`). No incompatibility was found, so no new version. Environment separation is by **separate signing secrets per environment** plus the organisation check; v2 carries no `env` claim.
 - Responses: `issued` or `reused` with `urls.fa`, `urls.en`, `jti`, `expires_at`, `scope`, `entitlements`, `is_first_request`; errors `INVALID_DEAL_ID` 400, `DEAL_NOT_FOUND` 404, `WRONG_ENVIRONMENT` 403, `NO_CONTACT` / `NO_CONTACT_CHANNEL` / `PRODUCT_MISSING` / `PRODUCT_UNMAPPED` 422, `ALREADY_SUBMITTED` / `SUBMISSION_UNRESOLVED` 409, `CRM_UNAVAILABLE` / `ISSUER_UNAVAILABLE` 503, `UNAUTHORIZED` 401.
 
+### Next cycle (added 2026-12-29, BL-018)
+Optional body key `"renewal": true` (boolean only), sent by the staff button and never by an automatic sender. It lets a Deal
+whose latest link was submitted get a new link after the guard window, if a package remains. See `nextCycleRefusal` in `issuer.ts`.
+
 ### Reuse rule (provisional, not approved)
 Newest link of the Deal: submitted -> stop (`ALREADY_SUBMITTED`); unresolved (ledger `in_progress/unknown/needs_review/integrity`) -> stop (`SUBMISSION_UNRESOLVED`); valid (unexpired by more than 60 s), unrevoked and still matching the Deal's current mapping -> **reuse the same token** (the registry stores claims; HMAC is deterministic, so the rebuilt token is byte-identical); otherwise issue a new link. Two simultaneous clicks issue one link (compare-and-set).
 
