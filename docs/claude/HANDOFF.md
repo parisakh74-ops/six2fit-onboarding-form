@@ -40,8 +40,18 @@ Update this file at every pause and after every deploy. Older, more detailed rec
   ordinary Deal edit and would e-mail customers a next-cycle form.
 - **Deploy order:** server build first, then `payload.put("renewal",true);` after the `deal_id` line in
   `requestformondeal1`. The old server answers 400 to the extra key, so never the other way round. Rollback in reverse.
-- **To check on Staging / CA Dev:** the Deluge map prints the value as a bare `true` (the server refuses a string);
-  a second cycle end to end; `send_onboarding_form_v2` still refused on a submitted Deal.
+- **Staging test 2026-12-29 (build ae7b763, package SHA-256 ea851d29...99d82, synthetic Deal 6223361000127334002 in CA Dev):**
+  PASS. Old Create Form source (no `renewal`) on a Deal submitted 21 days earlier, window set to 20 days: refused "already
+  submitted". With the `renewal` line: new link issued (registry g2, new id); second click wrote no third link; the link
+  opened the form; a synthetic submission was stored (Requests of the Deal 8 -> 9); the same submission again was
+  deduplicated; reopening the link answers ALREADY_SUBMITTED; Create Form right after is refused again.
+- Not checked: the Notion test page and WorkDrive folder of that submission; `send_onboarding_form_v2` itself (the
+  no-`renewal` request was exercised through the old Create Form source instead).
+- **Left as found:** Staging guard window back to the default (`.htaccess` equals `htaccess.onboarding-staging-pre-bl018`),
+  one-shot cron lines removed (4 standing jobs), CA Dev kill switch `false`. **Left changed:** CA Dev `requestformondeal1`
+  now has the `renewal` line (previous source in its Revisions tab); Staging runs ae7b763 (rollback:
+  `onboarding-staging-output-pre-ae7b763`).
+- **Production, needs the PM's yes:** deploy ae7b763 (same package), then add the line to Production `requestformondeal1`.
 
 ## Open items
 1. **CA Dev:** function `Send_Onboarding_Form` (id 1437139000000028060) still holds a test copy. The original is in
