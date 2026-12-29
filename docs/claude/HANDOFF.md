@@ -1,6 +1,6 @@
 # Onboarding form - handoff (current state)
 
-Last updated: 2026-12-28, after deploying ff2afe1 to Staging and Production.
+Last updated: 2026-12-29, after deploying ae7b763 (next-cycle links, BL-018) to Staging and Production.
 Update this file at every pause and after every deploy. Older, more detailed records are in the CRM repository:
 `docs/forms-launch/ONBOARDING-SESSION-HANDOFF-2026-12-22.md` and `ONBOARDING-LAUNCH-REPORT-2026-12-16.md`.
 
@@ -29,7 +29,13 @@ Update this file at every pause and after every deploy. Older, more detailed rec
 4. `Request_Form_Sent_At` equals the Deal's modified time on sends after the 2026-12-19 fix.
 5. A real refused submission appears in `~/onboarding-prod/stderr.log` as `onboarding.rejected.invalid_payload`.
 
-## In progress: next-cycle links (BL-018, branch `work/renewal-cycle-links`, NOT deployed)
+## Next-cycle links (BL-018): LIVE in Production since 2026-12-29 09:57 UTC (PM approved in chat)
+- Production: build **ae7b763** (branch `work/renewal-cycle-links`, entry `index-XX7dWYLi.js`; this replaces the build named
+  under "Live now"), same package as Staging. Production `requestformondeal1` has the `renewal` line since about 10:00 UTC.
+- Checked after deploy: all 24 assets 200, live entry file equals the local build, Persian and `?lang=en` 200, an invalid
+  link 401, an unsigned issuer call 401, function reloaded with the line and 0 errors. **Not checked in Production:** a
+  real Create Form click (first cycle or next cycle); watch the next real one.
+- `main` does not contain ae7b763 yet: the PM merges `work/renewal-cycle-links` (ff-only).
 - **Problem:** the issuer refused every new link once the Deal's latest link was submitted, so Create Form could not give
   a customer the form of the next month. First affected Production Deal: 2027-01-13 (25 days after 2026-12-19).
 - **Change:** the issuer request accepts an optional `"renewal": true`. With it, a submitted link no longer blocks when all
@@ -51,7 +57,6 @@ Update this file at every pause and after every deploy. Older, more detailed rec
   one-shot cron lines removed (4 standing jobs), CA Dev kill switch `false`. **Left changed:** CA Dev `requestformondeal1`
   now has the `renewal` line (previous source in its Revisions tab); Staging runs ae7b763 (rollback:
   `onboarding-staging-output-pre-ae7b763`).
-- **Production, needs the PM's yes:** deploy ae7b763 (same package), then add the line to Production `requestformondeal1`.
 
 ## Open items
 1. **CA Dev:** function `Send_Onboarding_Form` (id 1437139000000028060) still holds a test copy. The original is in
@@ -86,6 +91,7 @@ Update this file at every pause and after every deploy. Older, more detailed rec
 | To undo | Do |
 | --- | --- |
 | The whole new form | Zoho org variable `s2f_new_onboarding_enabled` = `false` (immediate; customers get the old form link) |
+| Next-cycle links (BL-018) | First `requestformondeal1` from its Revisions tab (remove the `renewal` line), then restore `~/s2f-backups/onboarding-prod-output-pre-ae7b763` (= ff2afe1), restart. Never the other order: the old build answers 400 to the extra key |
 | Build ff2afe1 | Restore `~/s2f-backups/onboarding-prod-output-pre-ff2afe1` (= e696476), restart |
 | Build e696476 | Restore `~/s2f-backups/onboarding-prod-output-pre-e696476` (= 121cf8d), restart |
 | Build 121cf8d | Restore `~/s2f-backups/onboarding-prod-output-pre-121cf8d` (= 753f414), restart |
