@@ -35,7 +35,7 @@ Update this file at every pause and after every deploy. Older, more detailed rec
 - Checked after deploy: all 24 assets 200, live entry file equals the local build, Persian and `?lang=en` 200, an invalid
   link 401, an unsigned issuer call 401, function reloaded with the line and 0 errors. **Not checked in Production:** a
   real Create Form click (first cycle or next cycle); watch the next real one.
-- `main` does not contain ae7b763 yet: the PM merges `work/renewal-cycle-links` (ff-only).
+- `main` on origin = 4f7642a since 2026-12-29 (fast-forward, PM asked in chat); later handoff notes follow on `main`. The local checkout `six2fit-onboarding-form` was not touched and is behind origin.
 - **Problem:** the issuer refused every new link once the Deal's latest link was submitted, so Create Form could not give
   a customer the form of the next month. First affected Production Deal: 2027-01-13 (25 days after 2026-12-19).
 - **Change:** the issuer request accepts an optional `"renewal": true`. With it, a submitted link no longer blocks when all
