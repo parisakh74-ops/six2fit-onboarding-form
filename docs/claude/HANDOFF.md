@@ -94,7 +94,8 @@ Update this file at every pause and after every deploy. Older, more detailed rec
 - **Create Form in CA Dev asks per item since 2026-12-30** (PM approved, CA Dev only): one click requests a link with `item_product_id`
   for every item with a form and writes it in that `Order_Items` row; Combo + Cellulite share one link (425 of 450 characters). Tested
   live, including the request that names the item, a cancelled item and a Deal without items. Source and results: orders repository,
-  `plan/CREATE-FORM-ITEMS-001_button_plan.md`. Production `requestformondeal1` is unchanged. The automatic sender is still per Deal.
+  `plan/CREATE-FORM-ITEMS-001_button_plan.md`. Production `requestformondeal1` is unchanged. CA Dev `Send_Onboarding_Form` sends one e-mail with all item links since
+  2026-12-30 (`plan/ORDER-EMAIL-001_automatic_email_plan.md` there); Production `send_onboarding_form_v2` is still per Deal.
 - Before switching on: the 2027 main product ids in `SIX2FIT_PRODUCT_SCOPE_MAP` (Snack and Cellulite come from `Form_Type`, not the map),
   and the Zoho callers must send `item_product_id` and write the link to every row in `covers_product_ids`.
 - Known limits: a link of a cancelled item answers 403 (keeping its answers is P8); the second Request of a shared Combo + Cellulite
