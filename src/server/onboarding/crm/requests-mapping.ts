@@ -141,7 +141,7 @@ const MAPPED_TARGETS: ReadonlySet<string> = new Set([
   ...Object.values(MEASURES),
   "Email", "Sex", "Height_cm", "Current_Weight_Kg", "Goal_Weight", "Goal", "Daily_Activities1", "Smoke", "Alcohol1", "Workout_Location",
   "Special_Disease_Type_Description", "Hormonal_Medications", "Medication_Type", "Type_Amount_of_Supplements", "Cosmetic_Surgery_Location",
-  "Surgery_Location", "Explain_Pain_in_any_area_of_body",
+  "Surgery_Location", "Explain_Pain_in_any_area_of_body", "Covers_Cellulite",
 ]);
 
 /** Fields that must exist wherever the writer runs (identity, Deal link and the P2-02 state fields). */
@@ -197,6 +197,9 @@ export function buildRequestsRecord(
   if (r.product_related_to) rec["Product_Related_To"] = r.product_related_to;
   // One item of an order: the Request belongs to that product. Without it the CRM would fill in the main product of the Deal.
   if (r.item_product_id) rec["Product"] = { id: r.item_product_id };
+  // The customer saw the cellulite questions in a form of an order item. Zoho (`s2f_cellulite_request`) then makes the Request of
+  // the Cellulite row when this form was the main product's; organisations without the field simply do not get it.
+  if (r.item_product_id && r.entitlements.includes("cellulite")) rec["Covers_Cellulite"] = true;
 
   const set = (field: string, v: unknown) => {
     if (v !== undefined) rec[field] = v;

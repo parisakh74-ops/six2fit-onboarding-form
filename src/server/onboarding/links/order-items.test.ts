@@ -19,6 +19,7 @@ import { buildDailyLinkReport } from "./daily-report";
 import { DealSubjectDirectory } from "./deal-directory";
 import { ISSUE_LINK_PATH, handleIssueLink } from "./http";
 import { createLinkIssuer, type IssueResult } from "./issuer";
+import { formProductName } from "./order-items";
 import { ExplicitProductMap } from "./product-map";
 import { FileIssuedLinkStore } from "./registry";
 import type { CrmDealReader, DealRequestView, DealView, OrderItemView } from "./types";
@@ -207,6 +208,28 @@ describe("P4 the Request carries its own product", () => {
     const s = x.saved[1] as SubmissionRecord;
     expect(buildDocument(s, [])).toMatchObject({ item_product_id: SNACK });
     expect(toNotionSubmission(s)).toMatchObject({ dealId: DEAL, itemProductId: SNACK });
+  });
+
+  it("marks the Request of a form that carried the cellulite questions, only for order items and only where the field exists", async () => {
+    const x = world([main(), snack()]);
+    await submit(x, ok(await x.issuer.issue(DEAL, { itemProductId: SNACK })));
+    const plain = x.saved[0] as SubmissionRecord;
+    const shared: SubmissionRecord = { ...plain, item_product_id: COMBO, scope: "Combo", entitlements: ["cellulite"] };
+    const opts = { persistence: "workdrive-key" as const, maxRawChars: 31_000, setNewRecordFlag: false };
+    expect(buildRequestsRecord(shared, opts).record).toMatchObject({ Covers_Cellulite: true, Product: { id: COMBO } });
+    expect(buildRequestsRecord(plain, opts).record).not.toHaveProperty("Covers_Cellulite");
+    const { item_product_id: _item, ...legacy } = shared;
+    expect(buildRequestsRecord(legacy as SubmissionRecord, opts).record).not.toHaveProperty("Covers_Cellulite");
+    expect(crmRecord(shared)).not.toHaveProperty("Covers_Cellulite"); // Production has no such field yet
+  });
+
+  it("the shared form's Notion page names both products", () => {
+    const both = [main(), cell()];
+    expect(formProductName(COMBO, ["cellulite"], both)).toBe("S2F-TEST Main + S2F-TEST Cellulite");
+    expect(formProductName(COMBO, [], both)).toBe("S2F-TEST Main");
+    expect(formProductName(COMBO, ["cellulite"], [main(), cell({ cancelled: true })])).toBe("S2F-TEST Main");
+    expect(formProductName(CELL, ["cellulite"], both)).toBe("S2F-TEST Cellulite");
+    expect(formProductName(SNACK, [], both)).toBeNull();
   });
 
   it("refuses to drop the product silently when the organisation has no such field", async () => {

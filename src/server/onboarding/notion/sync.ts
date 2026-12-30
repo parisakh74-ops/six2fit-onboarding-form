@@ -27,7 +27,7 @@ export type SyncOptions = {
   /** Reads Product.Fitness for a Deal (read-only). Absent = never resolved (the form type stays empty). Throwing = try again later. */
   resolveFitness?: (dealId: string, itemProductId?: string) => Promise<string | null>;
   /** Reads the Deal's Product name (read-only) for `عنوان محصول`. Absent = left empty. Throwing = try again later. */
-  resolveProductName?: (dealId: string, itemProductId?: string) => Promise<string | null>;
+  resolveProductName?: (dealId: string, itemProductId?: string, entitlements?: readonly string[]) => Promise<string | null>;
   uploadMaxAgeMs: number;
   /** After a lost answer to `createPage`, no second page is created before this time has passed (the page may still become visible). */
   createUnconfirmedHoldMs?: number;
@@ -109,7 +109,7 @@ export class NotionSync {
         await save();
       }
       if (!e.propertiesWritten && !e.productResolved) {
-        e.productName = sub.productName ?? (sub.dealId && this.o.resolveProductName ? await this.o.resolveProductName(sub.dealId, sub.itemProductId).catch((err: unknown) => { throw new Defer((err as { code?: unknown } | null)?.code === "FORBIDDEN" ? "product_forbidden" : "product_unavailable"); }) : null);
+        e.productName = sub.productName ?? (sub.dealId && this.o.resolveProductName ? await this.o.resolveProductName(sub.dealId, sub.itemProductId, sub.entitlements).catch((err: unknown) => { throw new Defer((err as { code?: unknown } | null)?.code === "FORBIDDEN" ? "product_forbidden" : "product_unavailable"); }) : null);
         e.productResolved = true;
         await save();
       }

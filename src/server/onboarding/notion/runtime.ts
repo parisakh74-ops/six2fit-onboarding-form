@@ -25,7 +25,7 @@ export type NotionRuntime = {
   reconcile(limit?: number): Promise<Array<{ outcome: SyncOutcome }>>;
 };
 
-export type NotionOverrides = { api?: NotionApi; /** Read-only Product.Fitness lookup for a Deal. */ resolveFitness?: (dealId: string, itemProductId?: string) => Promise<string | null>; /** Read-only Product name lookup for a Deal. */ resolveProductName?: (dealId: string, itemProductId?: string) => Promise<string | null>; fetch?: typeof fetch; now?: () => number; sleep?: (ms: number) => Promise<void>; log?: Log };
+export type NotionOverrides = { api?: NotionApi; /** Read-only Product.Fitness lookup for a Deal. */ resolveFitness?: (dealId: string, itemProductId?: string) => Promise<string | null>; /** Read-only Product name lookup for a Deal. */ resolveProductName?: (dealId: string, itemProductId?: string, entitlements?: readonly string[]) => Promise<string | null>; fetch?: typeof fetch; now?: () => number; sleep?: (ms: number) => Promise<void>; log?: Log };
 
 const memorySource = (bytes: Record<string, Uint8Array>): FileSource => ({
   fileBytes: async (key) => {

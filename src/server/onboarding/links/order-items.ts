@@ -35,6 +35,14 @@ export function remainingCycles(productId: string, deal: DealView, items: readon
   return bought - requestsOf(productId, deal, requests).length;
 }
 
+/** Product name(s) one submitted item form was for: the row's own, plus Cellulite when the main form also carried its questions. */
+export function formProductName(productId: string, entitlements: readonly string[], items: readonly OrderItemView[]): string | null {
+  const item = items.find((i) => i.productId === productId);
+  if (!item?.productName) return null;
+  const shared = item.formType === "Main" && entitlements.includes("cellulite") ? items.find((i) => i.formType === "Cellulite" && hasOwnForm(i)) : undefined;
+  return shared?.productName ? `${item.productName} + ${shared.productName}` : item.productName;
+}
+
 export type ItemForm = {
   item: OrderItemView;
   mapping: ScopeMapping;

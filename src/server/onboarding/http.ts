@@ -8,6 +8,7 @@ import { createCrmRuntime, type CrmRuntime, type CrmRuntimeOverrides } from "./c
 import type { FileSink } from "./ports";
 import { FactStore, revocationKey } from "./payments/facts";
 import { CompositeSubjectDirectory, DealSubjectDirectory } from "./links/deal-directory";
+import { formProductName } from "./links/order-items";
 import { productMapFromEnv } from "./links/product-map";
 import { orderItemsOn } from "./links/runtime";
 import type { CrmDealReader } from "./links/types";
@@ -83,9 +84,9 @@ export function runtimeFromEnv(env: Record<string, string | undefined> = process
       : undefined;
     // Read-only Deal -> Product name for the legacy `عنوان محصول` column the team uses.
     const resolveProductName = fitnessReader
-      ? async (dealId: string, itemProductId?: string): Promise<string | null> =>
+      ? async (dealId: string, itemProductId?: string, entitlements: readonly string[] = []): Promise<string | null> =>
           itemProductId
-            ? ((await fitnessReader.getOrderItems?.(dealId))?.find((i) => i.productId === itemProductId)?.productName ?? null)
+            ? formProductName(itemProductId, entitlements, (await fitnessReader.getOrderItems?.(dealId)) ?? [])
             : ((await fitnessReader.getDeal(dealId))?.productName ?? null)
       : undefined;
     notion = createNotionRuntime(env, storageDir, crmRuntime.workdrive?.storage, { ...(resolveFitness ? { resolveFitness } : {}), ...(resolveProductName ? { resolveProductName } : {}), log: (event, fields) => console.info(JSON.stringify({ event, ...fields })), ...extras.notion });
