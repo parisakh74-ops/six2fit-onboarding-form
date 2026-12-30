@@ -72,8 +72,11 @@ Update this file at every pause and after every deploy. Older, more detailed rec
   (6223361000129227062). Read back through the API. Not added: the per-item cycle, link and status columns (the form server does not
   read them). Rollback: delete the three products and the four fields.
 - Seen in CA Dev with the browser session (not the reader grant): `GET /Deals/{id}?fields=id,Order_Items` returns the key, `null` on a
-  Deal without rows. A Deal with rows has not been read yet.
-- **Next (needs the PM's yes):** install this branch on Staging, set `SIX2FIT_ORDER_ITEMS=on` and map the test Combo product.
+  Deal without rows. With rows it returns
+  them (seen on the test Deal below).
+- **Staging install and test approved by the PM 2026-12-30, NOT installed yet:** it waits for the PM's cPanel sign-in. Package
+  `Six2Fit-Release/onboarding-staging-e7e71ce.tgz`, SHA-256 da62f889...930a, entry `index-CSy-jUjZ.js`; Staging still runs ae7b763.
+  Then set `SIX2FIT_ORDER_ITEMS=on` and map the test Combo product. Synthetic Combo + Snack Deal in CA Dev: 6223361000129227068.
 - Before switching on: the 2027 main product ids in `SIX2FIT_PRODUCT_SCOPE_MAP` (Snack and Cellulite come from `Form_Type`, not the map),
   and the Zoho callers must send `item_product_id` and write the link to every row in `covers_product_ids`.
 - Known limits: a link of a cancelled item answers 403 (keeping its answers is P8); the second Request of a shared Combo + Cellulite
