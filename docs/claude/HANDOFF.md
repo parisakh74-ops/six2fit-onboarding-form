@@ -95,8 +95,8 @@ Update this file at every pause and after every deploy. Older, more detailed rec
   for every item with a form and writes it in that `Order_Items` row; Combo + Cellulite share one link (425 of 450 characters). Tested
   live, including the request that names the item, a cancelled item and a Deal without items. Source and results: orders repository,
   `plan/CREATE-FORM-ITEMS-001_button_plan.md`. Production `requestformondeal1` is unchanged. CA Dev `Send_Onboarding_Form` sends one e-mail with all item links since
-  2026-12-30 (`plan/ORDER-EMAIL-001_automatic_email_plan.md` there; the saved function ran
-  correctly for a Combo + Snack Deal and a Deal without items); Production `send_onboarding_form_v2` is still per Deal.
+  2026-12-30 (`plan/ORDER-EMAIL-001_automatic_email_plan.md` there; tested
+  with the saved function and once through the send rule, which is off again); Production `send_onboarding_form_v2` is still per Deal.
 - Before switching on: the 2027 main product ids in `SIX2FIT_PRODUCT_SCOPE_MAP` (Snack and Cellulite come from `Form_Type`, not the map),
   and the Zoho callers must send `item_product_id` and write the link to every row in `covers_product_ids`.
 - Known limits: a link of a cancelled item answers 403 (keeping its answers is P8); the second Request of a shared Combo + Cellulite
