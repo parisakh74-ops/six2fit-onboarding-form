@@ -99,8 +99,12 @@ Update this file at every pause and after every deploy. Older, more detailed rec
   with the saved function and once through the send rule, which is off again); Production `send_onboarding_form_v2` is still per Deal.
 - Before switching on: the 2027 main product ids in `SIX2FIT_PRODUCT_SCOPE_MAP` (Snack and Cellulite come from `Form_Type`, not the map),
   and the Zoho callers must send `item_product_id` and write the link to every row in `covers_product_ids`.
-- Known limits: a link of a cancelled item answers 403 (keeping its answers is P8); the second Request of a shared Combo + Cellulite
-  form is P5. Rollback after links were sent: with the switch off, item links answer 503 until it is on again; an older build refuses
+- **Second Request of a shared Combo + Cellulite form (P5), 2026-12-30, PM approved, CA Dev only:** commit 30ae821 writes
+  `Covers_Cellulite` on the main Request and shows both product names in the Notion product column (PM decision: one page). A rule in CA Dev
+  then makes the Cellulite Request. Tested there with Requests made in CRM, not with a real form; **30ae821 is not on Staging**.
+  Staging suppresses CRM rules, so the rule will not start from it. The field is not in `requests-fields.production.ts`, so
+  Production drops it. Results and limits: orders repository, `plan/CELLULITE-REQUEST-001_second_request_plan.md`.
+- Known limits: a link of a cancelled item answers 403 (keeping its answers is P8). Rollback after links were sent: with the switch off, item links answer 503 until it is on again; an older build refuses
   Snack links and writes main Requests without a product.
 
 ## Open items
