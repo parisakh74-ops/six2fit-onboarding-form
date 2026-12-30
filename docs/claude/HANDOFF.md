@@ -80,8 +80,19 @@ Update this file at every pause and after every deploy. Older, more detailed rec
   Rollback: `onboarding-staging-output-pre-e7e71ce` and `htaccess.onboarding-staging-pre-e7e71ce` in `~/s2f-backups`.
 - A single 5 MB upload to the host was cut off after about 3 minutes; 12 parts (`onboarding-staging-e7e71ce.tgz.p00` to `.p11`, can be
   deleted) joined by the deploy script worked.
-- **Open: link and form test.** It needs the CA Dev kill switch on for the Create Form clicks; the PM must say yes to that switch
-  separately. Synthetic Combo + Snack Deal in CA Dev: 6223361000129227068.
+- **Staging test 2026-12-30: PASS** (synthetic Deal 6223361000129227068 in CA Dev, Combo 3 months + Snack). Create Form gave a Combo
+  link (product Combo) and a second, separate Snack link (scope Training, product Snack). The Combo form has 8 steps, the Snack form 7,
+  without nutrition. Both were submitted with fictional answers: Req-01120321 with `Product` = Combo and Req-01120322 with
+  `Product` = Snack, nutrition fields empty on the Snack one. Reopening either link answers ALREADY_SUBMITTED. Pages for both exist in
+  the Notion test database; the Snack one was opened: product title Snack, sync status Complete, WorkDrive link present.
+- How it was tested: the current Create Form button does not send `item_product_id`, so for the Snack link the Combo row was ticked
+  Cancelled and then restored. The answers were posted to the form's submit address, not typed in the page; no photos or files.
+- **Not tested live:** a request that names the item, Combo + Cellulite, a cancelled item's link, next cycle per item, file uploads, the
+  automatic e-mail sender. The Combo Notion page and the WorkDrive folders were not opened.
+- Kill switch: turned on 3 times for the Create Form clicks (PM approved), `false` after each, read back. The first click was refused
+  because the Deal had no sales fields. Left in CA Dev: the test Contact, Deal, two Requests, WorkDrive folders and Notion test pages.
+- The Deal's own `Persian_Form_Link` holds only the last link: the Snack click overwrote the Combo one. The Zoho functions must write
+  each link to its `Order_Items` row before launch.
 - Before switching on: the 2027 main product ids in `SIX2FIT_PRODUCT_SCOPE_MAP` (Snack and Cellulite come from `Form_Type`, not the map),
   and the Zoho callers must send `item_product_id` and write the link to every row in `covers_product_ids`.
 - Known limits: a link of a cancelled item answers 403 (keeping its answers is P8); the second Request of a shared Combo + Cellulite
