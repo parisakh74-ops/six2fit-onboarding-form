@@ -66,7 +66,14 @@ Update this file at every pause and after every deploy. Older, more detailed rec
 - Verified with mocks only: 643 tests passed, 13 skipped; `tsc` clean. No existing test was changed.
 - **Not verified live:** that `GET /Deals/{id}?fields=id,Order_Items` returns the subform (Zoho's docs do not say so clearly; an answer
   without it is an error, never "no rows"); that the reader grant may read those Product fields; writing `Product` on a Request.
-- **Blocker for a Staging test:** Staging reads CA Dev, and the new structure was built in the other Sandbox (`6tofitnewwebsite`).
+- **CA Dev prepared 2026-12-30 (PM approved in chat).** Already there: the `Order_Items` subform (`Item_Product`, `Quantity`,
+  `Unit_Price_USD`, `Item_Role`) and `Requests.Product`. Added: `Order_Items.Cancelled`; Products `Requires_Onboarding_Form`,
+  `Form_Type`, `Service_Type`; products S2F-TEST Item Combo 3M (6223361000129227060), Snack (6223361000129227061), Cellulite 3M
+  (6223361000129227062). Read back through the API. Not added: the per-item cycle, link and status columns (the form server does not
+  read them). Rollback: delete the three products and the four fields.
+- Seen in CA Dev with the browser session (not the reader grant): `GET /Deals/{id}?fields=id,Order_Items` returns the key, `null` on a
+  Deal without rows. A Deal with rows has not been read yet.
+- **Next (needs the PM's yes):** install this branch on Staging, set `SIX2FIT_ORDER_ITEMS=on` and map the test Combo product.
 - Before switching on: the 2027 main product ids in `SIX2FIT_PRODUCT_SCOPE_MAP` (Snack and Cellulite come from `Form_Type`, not the map),
   and the Zoho callers must send `item_product_id` and write the link to every row in `covers_product_ids`.
 - Known limits: a link of a cancelled item answers 403 (keeping its answers is P8); the second Request of a shared Combo + Cellulite
