@@ -33,6 +33,13 @@ Status: **local implementation and mock tests only.** The CRM button, its Functi
 Optional body key `"renewal": true` (boolean only), sent by the staff button and never by an automatic sender. It lets a Deal
 whose latest link was submitted get a new link after the guard window, if a package remains. See `nextCycleRefusal` in `issuer.ts`.
 
+### One link per order item (added 2026-12-30, off unless `SIX2FIT_ORDER_ITEMS=on`)
+Optional body key `"item_product_id": "<digits>"`: the product of the `Order_Items` row the link is for. Without it, an order gets its
+main form (or its only form). The answer adds `item_product_id` (the product the form belongs to) and `covers_product_ids` (every row
+to write this link to: Combo + Cellulite share one form, so asking for either returns the same link). A Deal without rows answers
+exactly as before, without these keys. New errors: `ITEM_NOT_FOUND`, `ITEM_CANCELLED`, `ITEM_HAS_NO_FORM` 422; `ITEM_LINKS_DISABLED` 409.
+`NO_REMAINING_PACKAGE` and `RECENT_COMPLETED_REQUEST` then speak about the item, not the Deal. The token carries `item_product_id`.
+
 ### Reuse rule (provisional, not approved)
 Newest link of the Deal: submitted -> stop (`ALREADY_SUBMITTED`); unresolved (ledger `in_progress/unknown/needs_review/integrity`) -> stop (`SUBMISSION_UNRESOLVED`); valid (unexpired by more than 60 s), unrevoked and still matching the Deal's current mapping -> **reuse the same token** (the registry stores claims; HMAC is deterministic, so the rebuilt token is byte-identical); otherwise issue a new link. Two simultaneous clicks issue one link (compare-and-set).
 

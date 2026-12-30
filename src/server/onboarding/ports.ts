@@ -23,6 +23,8 @@ export type SubmissionRecord = {
   /** Free context for the CRM adapter (from the signed link). */
   is_first_request?: boolean | undefined;
   product_related_to?: string | undefined;
+  /** Product of the order item the form was for (from the signed link); absent for a Deal without order items. */
+  item_product_id?: string | undefined;
   /** Opaque reference to the canonical JSON document in the document store (WorkDrive `wd:<id>`); set only after it is stored and verified. */
   document_ref?: string | undefined;
 };

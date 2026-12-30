@@ -70,6 +70,7 @@ export function buildDocument(record: SubmissionRecord, files: StoredFile[]) {
     files: files.map((f) => ({ key: f.key, name: f.name, type: f.type, size: f.size, sha256: f.sha256, ref: f.ref })),
     submitted_at: record.submitted_at,
     fingerprint: record.fingerprint,
+    ...(record.item_product_id ? { item_product_id: record.item_product_id } : {}),
   };
 }
 
@@ -213,7 +214,7 @@ export class WorkDriveSubmissionStorage {
    * SHA-256 and size by the caller. Read-only.
    */
   async readStagedSubmission(uniqueFormKey: string): Promise<{
-    submission: { unique_form_key: string; subject: Subject; scope: string; entitlements: string[]; answers: Record<string, never>; files: StoredFile[]; submitted_at: string; fingerprint: string };
+    submission: { unique_form_key: string; subject: Subject; scope: string; entitlements: string[]; answers: Record<string, never>; files: StoredFile[]; submitted_at: string; fingerprint: string; item_product_id?: string };
     folderId: string;
     download: (ref: string) => Promise<Uint8Array>;
   }> {
@@ -231,6 +232,7 @@ export class WorkDriveSubmissionStorage {
           files,
           submitted_at: id.submitted_at,
           fingerprint: id.fingerprint,
+          ...(typeof doc["item_product_id"] === "string" ? { item_product_id: doc["item_product_id"] } : {}),
         },
         folderId: id.folderId,
         download: async (ref: string) => {

@@ -1,7 +1,7 @@
 import { StoreError } from "../errors";
 import { ZohoClient, ZohoTransportError, INVALID, type ClientDeps, type ZohoResponse } from "../crm/client";
 import { loadCrmConfig, type CrmConfig } from "../crm/config";
-import { CrmReadError, type ConsultationCandidate, type ContactView, type CrmDealReader, type DealView } from "./types";
+import { CrmReadError, type ConsultationCandidate, type ContactView, type CrmDealReader, type DealRequestView, type DealView, type OrderItemView } from "./types";
 
 /**
  * READ-ONLY Zoho CRM reader behind the `CrmDealReader` port (Deal, Contact, prior Requests, Consultation prefill candidates).
@@ -19,6 +19,13 @@ const ID = /^\d{6,25}$/;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
 const lookupId = (v: unknown): string | null => (isObj(v) && typeof v["id"] === "string" && ID.test(v["id"]) ? v["id"] : null);
+/** A count that is 1 when empty (as in the Zoho functions); anything else that is not a positive whole number is refused. */
+const positiveInt = (v: unknown): number => {
+  if (v === null || v === undefined || v === "") return 1;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1) throw new CrmReadError("UNAVAILABLE");
+  return n;
+};
 /** Zoho search criteria: escape the reserved characters of a value. */
 const crit = (v: string): string => v.replace(/([\\(),])/g, "\\$1");
 
@@ -28,6 +35,12 @@ export const READER_SCHEMA: Readonly<Record<string, readonly string[]>> = {
   Requests: ["Contact", "Deal", "Form_Completion_Date", "uniqueformkey"],
 };
 export const GUARD_DEAL_FIELDS: readonly string[] = ["English_Form_Link", "Remaining_Pacakge", "Legacy_Link_Cleared"];
+/** Read only when order items are switched on; none of these exist in an organisation without the 6tofit.com product structure. */
+export const ORDER_ITEM_SCHEMA: Readonly<Record<string, readonly string[]>> = {
+  Deals: ["Order_Items"],
+  Products: ["Requires_Onboarding_Form", "Form_Type", "Service_Type", "Package_Duration_months"],
+  Requests: ["Product"],
+};
 export const CONSULTATION_MODULE = "Consultation_Submissions";
 export const CONSULTATION_SCHEMA: readonly string[] = ["Contact", "Email", "WhatsApp", "Onboarding_Prefill_JSON"];
 
@@ -39,6 +52,8 @@ export class ZohoCrmReader implements CrmDealReader {
     private readonly requestsModule = "Requests",
     /** Also read the Deal-guard fields (`English_Form_Link`, `Remaining_Pacakge`, `Legacy_Link_Cleared`). Off by default: an absent field would fail the whole Deal read. */
     private readonly guardFields = false,
+    /** `verifySchema` also requires the order-item fields. The reads themselves happen only when a caller asks for them. */
+    private readonly itemFields = false,
   ) {}
 
   private async get(path: string, query?: Record<string, string>): Promise<ZohoResponse> {
@@ -146,6 +161,50 @@ export class ZohoCrmReader implements CrmDealReader {
   }
 
   /**
+   * Rows of the Deal subform `Order_Items`, each with the form facts of its product. A separate read, so `getDeal` stays the same
+   * for everyone. An answer WITHOUT the subform is an error, never "no rows": it must not turn an order into an ordinary Deal.
+   */
+  async getOrderItems(dealId: string): Promise<OrderItemView[]> {
+    if (!ID.test(dealId)) throw new CrmReadError("UNAVAILABLE");
+    const deals = this.list(await this.get(`/Deals/${dealId}`, { fields: "id,Order_Items" }));
+    const deal = deals[0];
+    if (deals.length !== 1 || !deal || deal["id"] !== dealId || !Object.hasOwn(deal, "Order_Items")) throw new CrmReadError("UNAVAILABLE");
+    const rows = deal["Order_Items"];
+    if (rows === null) return [];
+    if (!Array.isArray(rows)) throw new CrmReadError("UNAVAILABLE");
+    const products = new Map<string, Record<string, unknown>>();
+    const out: OrderItemView[] = [];
+    for (const row of rows as unknown[]) {
+      const lookup = isObj(row) ? row["Item_Product"] : null;
+      const productId = lookupId(lookup);
+      if (!isObj(row) || !productId) throw new CrmReadError("UNAVAILABLE");
+      let p = products.get(productId);
+      if (!p) {
+        p = this.list(await this.get(`/Products/${productId}`, { fields: `id,${ORDER_ITEM_SCHEMA["Products"]!.join(",")}` }))[0];
+        if (!p || p["id"] !== productId) throw new CrmReadError("UNAVAILABLE");
+        products.set(productId, p);
+      }
+      out.push({
+        productId,
+        productName: isObj(lookup) ? str(lookup["name"]) : null,
+        cancelled: row["Cancelled"] === true,
+        requiresForm: p["Requires_Onboarding_Form"] === true,
+        formType: str(p["Form_Type"]),
+        serviceType: str(p["Service_Type"]),
+        durationMonths: positiveInt(p["Package_Duration_months"]),
+        quantity: positiveInt(row["Quantity"]),
+      });
+    }
+    return out;
+  }
+
+  async getDealRequests(dealId: string): Promise<DealRequestView[]> {
+    if (!ID.test(dealId)) throw new CrmReadError("UNAVAILABLE");
+    const rows = this.list(await this.get(`/${this.requestsModule}/search`, { criteria: `(Deal:equals:${dealId})`, fields: "id,Form_Completion_Date,Product", per_page: "200" }));
+    return rows.map((r) => ({ productId: lookupId(r["Product"]), completedAt: str(r["Form_Completion_Date"]) }));
+  }
+
+  /**
    * Deals whose `Transaction` (the WooCommerce order-pay URL written by the order function) names this order. The CRM has no
    * dedicated order-id field yet (CRM-CHG-004 is a proposal), so the URL is matched exactly client-side; the URL (which carries an
    * order key) is read in memory only and never logged or stored. Several Deals can claim one order (legacy re-fire): the caller decides.
@@ -188,6 +247,7 @@ export class ZohoCrmReader implements CrmDealReader {
     const missing: string[] = [];
     const targets: Array<[string, readonly string[]]> = Object.entries(READER_SCHEMA).map(([m, f]) => [m === "Requests" ? this.requestsModule : m, f]);
     if (this.guardFields) targets.push(["Deals", GUARD_DEAL_FIELDS]);
+    if (this.itemFields) targets.push(...Object.entries(ORDER_ITEM_SCHEMA).map(([m, f]): [string, readonly string[]] => [m === "Requests" ? this.requestsModule : m, f]));
     if (includeConsultation) targets.push([CONSULTATION_MODULE, CONSULTATION_SCHEMA]);
     for (const [module, fields] of targets) {
       // Without `type=all` Zoho returns only USED fields: a field that exists but sits on no layout (verified live: Deals.Form_Completion_Date,
@@ -210,7 +270,7 @@ export class ZohoCrmReader implements CrmDealReader {
  * (`SIX2FIT_ZOHO_READER_CLIENT_ID/_CLIENT_SECRET/_REFRESH_TOKEN`); without one the Requests-writer grant is reused and
  * `sharedGrant` is reported by the readiness probe. Same Sandbox guards as the writer (organisation, type, id prefix).
  */
-export function createCrmReader(env: Record<string, string | undefined>, overrides: Partial<ClientDeps> = {}, guardFields = false): { reader: ZohoCrmReader; config: CrmConfig; sharedGrant: boolean } {
+export function createCrmReader(env: Record<string, string | undefined>, overrides: Partial<ClientDeps> = {}, guardFields = false, itemFields = false): { reader: ZohoCrmReader; config: CrmConfig; sharedGrant: boolean } {
   const get = (k: string) => (env[k] ?? "").trim();
   const dedicated = get("SIX2FIT_ZOHO_READER_REFRESH_TOKEN") !== "";
   const readerEnv = dedicated
@@ -220,5 +280,5 @@ export function createCrmReader(env: Record<string, string | undefined>, overrid
   const fetchImpl = overrides.fetch ?? (globalThis.fetch as unknown as ClientDeps["fetch"] | undefined);
   if (!fetchImpl) throw new StoreError("NOT_CONFIGURED", "crm reader: fetch unavailable", "CRM_NOT_CONFIGURED");
   const deps: ClientDeps = { fetch: fetchImpl, now: overrides.now ?? (() => Date.now()), sleep: overrides.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))) };
-  return { reader: new ZohoCrmReader(new ZohoClient(config, deps), config.orgZgid, config.moduleApiName, guardFields), config, sharedGrant: !dedicated };
+  return { reader: new ZohoCrmReader(new ZohoClient(config, deps), config.orgZgid, config.moduleApiName, guardFields, itemFields), config, sharedGrant: !dedicated };
 }

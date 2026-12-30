@@ -72,6 +72,11 @@ Last recorded result (cdf8ce3): 612 passed, 13 skipped, `tsc` clean.
 - `NO_CONTACT_CHANNEL`, `DEAL_NOT_FOUND`, `INVALID_DEAL_ID`: the Deal cannot be served.
 - An old forms.six2fit.com link on the Deal does **not** block any more; the new link replaces it (PM, 2026-12-17).
 
+**Orders with several products (6tofit.com, only with `SIX2FIT_ORDER_ITEMS=on`; not deployed yet):** a Deal with `Order_Items` rows gets
+one link per row that has a form. Snack = scope `Training`; Cellulite = `Combo` with the cellulite questions, shared with the main form
+while the main row has cycles left. Cycles and the recent-form window are counted per product, from the Requests of the Deal
+(`links/order-items.ts`). A Deal without rows is unchanged.
+
 **One link, one form, one Request:** the link id (`jti`) is the idempotency key; the S2F Key looks like
 `onb2_<dealId>_...`. Persian and English links of one issue are the same session: after one is submitted the other
 cannot submit again. A repeated identical submit is deduplicated; a different one is refused.
@@ -178,7 +183,8 @@ CRM: `SIX2FIT_ONBOARDING_STORE`, `SIX2FIT_ONBOARDING_CRM_ENABLED`, `SIX2FIT_ONBO
 `SIX2FIT_ZOHO_ACCOUNTS_DOMAIN`, `SIX2FIT_ZOHO_ORG_ZGID`, `SIX2FIT_ZOHO_ORG_API_ID`, `SIX2FIT_ZOHO_MODULE_ID_PREFIX`,
 `SIX2FIT_EXPECTED_ORG_ID`, ledger settings `SIX2FIT_ONBOARDING_LEDGER_*`.
 
-Links: `SIX2FIT_LINK_TTL_SECONDS`, `SIX2FIT_DEAL_GUARD`, `SIX2FIT_DEAL_GUARD_WINDOW_DAYS`, `SIX2FIT_PRODUCT_SCOPE_MAP`.
+Links: `SIX2FIT_LINK_TTL_SECONDS`, `SIX2FIT_DEAL_GUARD`, `SIX2FIT_DEAL_GUARD_WINDOW_DAYS`, `SIX2FIT_PRODUCT_SCOPE_MAP`,
+`SIX2FIT_ORDER_ITEMS`.
 
 WorkDrive: `SIX2FIT_WORKDRIVE_ROOT_FOLDER_ID`, `_ROOT_FOLDER_NAME`, `_API_BASE`, `_ACCOUNTS_DOMAIN`.
 

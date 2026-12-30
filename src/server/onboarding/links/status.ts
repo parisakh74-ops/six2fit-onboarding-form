@@ -32,20 +32,22 @@ export class LedgerSubmissionStatusReader implements SubmissionStatusReader {
 export class InMemoryIssuedLinkStore implements IssuedLinkStore {
   private readonly byDeal = new Map<string, IssuedLinkRecord[]>();
 
-  async latestFor(dealId: string): Promise<IssuedLinkRecord | null> {
-    const list = this.byDeal.get(dealId);
+  private key = (dealId: string, slot?: string): string => (slot === undefined ? dealId : `${dealId}/${slot}`);
+
+  async latestFor(dealId: string, slot?: string): Promise<IssuedLinkRecord | null> {
+    const list = this.byDeal.get(this.key(dealId, slot));
     return list && list.length > 0 ? { ...(list[list.length - 1] as IssuedLinkRecord) } : null;
   }
 
-  async tryRecord(record: IssuedLinkRecord, expectedLatestJti: string | null): Promise<boolean> {
-    const list = this.byDeal.get(record.deal_id) ?? [];
+  async tryRecord(record: IssuedLinkRecord, expectedLatestJti: string | null, slot?: string): Promise<boolean> {
+    const list = this.byDeal.get(this.key(record.deal_id, slot)) ?? [];
     const current = list.length > 0 ? (list[list.length - 1] as IssuedLinkRecord).jti : null;
     if (current !== expectedLatestJti) return false;
-    this.byDeal.set(record.deal_id, [...list, { ...record }]);
+    this.byDeal.set(this.key(record.deal_id, slot), [...list, { ...record }]);
     return true;
   }
 
-  count(dealId: string): number {
-    return this.byDeal.get(dealId)?.length ?? 0;
+  count(dealId: string, slot?: string): number {
+    return this.byDeal.get(this.key(dealId, slot))?.length ?? 0;
   }
 }

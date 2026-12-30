@@ -25,7 +25,7 @@ export type NotionRuntime = {
   reconcile(limit?: number): Promise<Array<{ outcome: SyncOutcome }>>;
 };
 
-export type NotionOverrides = { api?: NotionApi; /** Read-only Product.Fitness lookup for a Deal. */ resolveFitness?: (dealId: string) => Promise<string | null>; /** Read-only Product name lookup for a Deal. */ resolveProductName?: (dealId: string) => Promise<string | null>; fetch?: typeof fetch; now?: () => number; sleep?: (ms: number) => Promise<void>; log?: Log };
+export type NotionOverrides = { api?: NotionApi; /** Read-only Product.Fitness lookup for a Deal. */ resolveFitness?: (dealId: string, itemProductId?: string) => Promise<string | null>; /** Read-only Product name lookup for a Deal. */ resolveProductName?: (dealId: string, itemProductId?: string) => Promise<string | null>; fetch?: typeof fetch; now?: () => number; sleep?: (ms: number) => Promise<void>; log?: Log };
 
 const memorySource = (bytes: Record<string, Uint8Array>): FileSource => ({
   fileBytes: async (key) => {
@@ -43,6 +43,7 @@ export function toNotionSubmission(record: SubmissionRecord, persistedAt?: strin
     answers: record.answers,
     submittedAt: persistedAt ?? record.submitted_at,
     ...(record.subject.kind === "deal" ? { dealId: record.subject.dealId } : {}),
+    ...(record.item_product_id ? { itemProductId: record.item_product_id } : {}),
     files: record.files.map((f) => ({ key: f.key, name: f.name, type: f.type, size: f.size, sha256: f.sha256 })),
   };
 }
@@ -111,6 +112,7 @@ export function createNotionRuntime(env: Record<string, string | undefined>, sto
             files: files.map((f) => ({ key: f.key, name: f.name, type: f.type, size: f.size, sha256: f.sha256 })),
             workdriveLink: `https://workdrive.zoho.com/folder/${staged.folderId}`,
             ...(s.subject.kind === "deal" ? { dealId: s.subject.dealId } : {}),
+            ...(s.item_product_id ? { itemProductId: s.item_product_id } : {}),
           };
           const refs = new Map(files.map((f) => [f.key, f.ref ?? ""]));
           out.push({ outcome: await sync.sync(sub, s.fingerprint, { fileBytes: (k) => staged.download(refs.get(k) ?? ""), fileLink: (k) => workdriveFileLink(refs.get(k)) }) });

@@ -63,6 +63,7 @@ export function rawDocument(r: SubmissionRecord): Record<string, unknown> {
     files: r.files.map((f) => ({ key: f.key, name: f.name, type: f.type, size: f.size, sha256: f.sha256, ...(f.ref ? { ref: f.ref } : {}) })),
     submitted_at: r.submitted_at,
     fingerprint: r.fingerprint,
+    ...(r.item_product_id ? { item_product_id: r.item_product_id } : {}),
   };
 }
 
@@ -194,6 +195,8 @@ export function buildRequestsRecord(
   if (opts.setNewRecordFlag) rec["Is_New_Record_Created"] = true;
   if (r.is_first_request !== undefined) rec["Is_First_Request"] = r.is_first_request ? "True" : "False";
   if (r.product_related_to) rec["Product_Related_To"] = r.product_related_to;
+  // One item of an order: the Request belongs to that product. Without it the CRM would fill in the main product of the Deal.
+  if (r.item_product_id) rec["Product"] = { id: r.item_product_id };
 
   const set = (field: string, v: unknown) => {
     if (v !== undefined) rec[field] = v;
@@ -349,7 +352,7 @@ export function buildRequestsRecord(
     // Notion). The identity/state fields can never be dropped silently: a missing one is a configuration error.
     for (const k of Object.keys(rec)) {
       if (opts.allowedFields.has(k)) continue;
-      if (REQUIRED_REQUEST_FIELDS.includes(k)) return refError("REQUEST_FIELD_MISSING", "a required Requests field does not exist in this organisation");
+      if (k === "Product" || REQUIRED_REQUEST_FIELDS.includes(k)) return refError("REQUEST_FIELD_MISSING", "a required Requests field does not exist in this organisation");
       delete rec[k];
     }
   }

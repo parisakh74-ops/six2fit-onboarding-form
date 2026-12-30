@@ -58,6 +58,21 @@ Update this file at every pause and after every deploy. Older, more detailed rec
   now has the `renewal` line (previous source in its Revisions tab); Staging runs ae7b763 (rollback:
   `onboarding-staging-output-pre-ae7b763`).
 
+## Links per order item (P2 to P4): BUILT, NOT DEPLOYED (2026-12-30)
+- Branch `work/item-form-links` (from `main` 2cb84da). Only for 6tofit.com orders, whose Deal has rows in `Order_Items`. Each row
+  with its own form gets its own link, question set and Request; the Request carries that row's product (`Product`), and so do the
+  WorkDrive document and the Notion page title. Rules: `links/order-items.ts`; contract: `CREATE_FORM_BUTTON_CONTRACT.md` section 3.
+- Off unless `SIX2FIT_ORDER_ITEMS=on`. Off = the new CRM fields are never read. On = a Deal without rows takes the old path unchanged.
+- Verified with mocks only: 643 tests passed, 13 skipped; `tsc` clean. No existing test was changed.
+- **Not verified live:** that `GET /Deals/{id}?fields=id,Order_Items` returns the subform (Zoho's docs do not say so clearly; an answer
+  without it is an error, never "no rows"); that the reader grant may read those Product fields; writing `Product` on a Request.
+- **Blocker for a Staging test:** Staging reads CA Dev, and the new structure was built in the other Sandbox (`6tofitnewwebsite`).
+- Before switching on: the 2027 main product ids in `SIX2FIT_PRODUCT_SCOPE_MAP` (Snack and Cellulite come from `Form_Type`, not the map),
+  and the Zoho callers must send `item_product_id` and write the link to every row in `covers_product_ids`.
+- Known limits: a link of a cancelled item answers 403 (keeping its answers is P8); the second Request of a shared Combo + Cellulite
+  form is P5. Rollback after links were sent: with the switch off, item links answer 503 until it is on again; an older build refuses
+  Snack links and writes main Requests without a product.
+
 ## Open items
 1. **CA Dev:** function `Send_Onboarding_Form` (id 1437139000000028060) still holds a test copy. The original is in
    Chrome localStorage of the crmsandbox origin, key `s2f_bak_send_onboarding_form_20261219`. Restore it when Chrome is

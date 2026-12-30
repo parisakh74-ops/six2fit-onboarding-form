@@ -10,7 +10,7 @@ export type DailyLinkReport = {
   deals_with_links: number;
   links_issued_last_24h: number;
   links_issued_in_window: number;
-  /** Latest link of each Deal, by state. */
+  /** Latest link of each Deal, and of each add-on item with its own form, by state. */
   latest: { active: number; expired: number; submitted: number; unresolved: number };
   /** Deals whose registry could not be read (a non-zero value is an alert). */
   unreadable_deals: number;
@@ -18,7 +18,9 @@ export type DailyLinkReport = {
 
 export type DailyReportSource = {
   listDealIds(): Promise<string[]>;
-  history(dealId: string): Promise<IssuedLinkRecord[]>;
+  history(dealId: string, slot?: string): Promise<IssuedLinkRecord[]>;
+  /** Add-on items with their own link sequence. Absent = none. */
+  listItemLinks?(): Promise<Array<{ dealId: string; slot: string }>>;
 };
 
 export async function buildDailyLinkReport(source: DailyReportSource, submissions: SubmissionStatusReader, nowMs: number, windowDays = 25): Promise<DailyLinkReport> {
@@ -32,16 +34,19 @@ export async function buildDailyLinkReport(source: DailyReportSource, submission
     latest: { active: 0, expired: 0, submitted: 0, unresolved: 0 },
     unreadable_deals: 0,
   };
-  for (const dealId of await source.listDealIds()) {
+  const sequences: Array<{ dealId: string; slot?: string }> = [...(await source.listDealIds()).map((dealId) => ({ dealId })), ...((await source.listItemLinks?.()) ?? [])];
+  const dealsWithLinks = new Set<string>();
+  for (const { dealId, slot } of sequences) {
     let history: IssuedLinkRecord[];
     try {
-      history = await source.history(dealId);
+      history = await source.history(dealId, slot);
     } catch {
       report.unreadable_deals += 1;
       continue;
     }
     if (history.length === 0) continue;
-    report.deals_with_links += 1;
+    dealsWithLinks.add(dealId);
+    report.deals_with_links = dealsWithLinks.size;
     for (const r of history) {
       if (nowS - r.iat <= 86_400) report.links_issued_last_24h += 1;
       if (nowS - r.iat <= windowDays * 86_400) report.links_issued_in_window += 1;

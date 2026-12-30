@@ -190,6 +190,8 @@ export type NotionSubmission = {
   files: ReadonlyArray<{ key: string; name: string; type: string; size: number; sha256: string }>;
   /** Deal id of the subject (used to read Product.Fitness). */
   dealId?: string | undefined;
+  /** Product of the order item the form was for; the page then shows that product instead of the Deal's main one. */
+  itemProductId?: string | undefined;
   /** Product.Fitness from the CRM (Normal | VIP | "VIP - Cellulite"), when resolved (D1: absent = `نوع فرم` stays empty). */
   productFitness?: string | null | undefined;
   /** The Deal's Product name from the CRM, for the legacy `عنوان محصول` column (absent = left empty). */

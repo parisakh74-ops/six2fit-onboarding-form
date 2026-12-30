@@ -9,6 +9,7 @@ import type { FileSink } from "./ports";
 import { FactStore, revocationKey } from "./payments/facts";
 import { CompositeSubjectDirectory, DealSubjectDirectory } from "./links/deal-directory";
 import { productMapFromEnv } from "./links/product-map";
+import { orderItemsOn } from "./links/runtime";
 import type { CrmDealReader } from "./links/types";
 import { createCrmReader, type ZohoCrmReader } from "./links/crm-reader";
 import { notionSyncEnabled } from "./notion/config";
@@ -64,7 +65,7 @@ export function runtimeFromEnv(env: Record<string, string | undefined> = process
   } else throw new StoreError("NOT_CONFIGURED", "unknown store", "CONFIG");
   // Deal links are verified against trusted CRM data. Without an explicit reader the CRM store builds the read-only Sandbox reader
   // (one per process); the `file` store (development) keeps failing closed for Deal links exactly as before.
-  const built = !extras.dealReader && kind === "crm" ? createCrmReader(env, overrides) : undefined;
+  const built = !extras.dealReader && kind === "crm" ? createCrmReader(env, overrides, false, orderItemsOn(env)) : undefined;
   const dealReader = extras.dealReader ?? built?.reader;
   // Notion follow-up: enabled explicitly, configured fail-closed (a bad configuration blocks the runtime instead of silently
   // dropping Notion entries), and only on top of CRM + WorkDrive persistence.
@@ -74,14 +75,18 @@ export function runtimeFromEnv(env: Record<string, string | undefined> = process
     // Read-only Product.Fitness (Deal -> Product). A reader that cannot serve it leaves the form type empty (never inferred).
     const fitnessReader = extras.dealReader ?? built?.reader;
     const resolveFitness = fitnessReader?.getProductFitness
-      ? async (dealId: string): Promise<string | null> => {
+      ? async (dealId: string, itemProductId?: string): Promise<string | null> => {
+          if (itemProductId) return (await fitnessReader.getProductFitness?.(itemProductId)) ?? null;
           const deal = await fitnessReader.getDeal(dealId);
           return deal?.productId ? ((await fitnessReader.getProductFitness?.(deal.productId)) ?? null) : null;
         }
       : undefined;
     // Read-only Deal -> Product name for the legacy `عنوان محصول` column the team uses.
     const resolveProductName = fitnessReader
-      ? async (dealId: string): Promise<string | null> => (await fitnessReader.getDeal(dealId))?.productName ?? null
+      ? async (dealId: string, itemProductId?: string): Promise<string | null> =>
+          itemProductId
+            ? ((await fitnessReader.getOrderItems?.(dealId))?.find((i) => i.productId === itemProductId)?.productName ?? null)
+            : ((await fitnessReader.getDeal(dealId))?.productName ?? null)
       : undefined;
     notion = createNotionRuntime(env, storageDir, crmRuntime.workdrive?.storage, { ...(resolveFitness ? { resolveFitness } : {}), ...(resolveProductName ? { resolveProductName } : {}), log: (event, fields) => console.info(JSON.stringify({ event, ...fields })), ...extras.notion });
   }
@@ -97,6 +102,7 @@ export function runtimeFromEnv(env: Record<string, string | undefined> = process
             crm: dealReader,
             products: productMapFromEnv(env["SIX2FIT_PRODUCT_SCOPE_MAP"]),
             expectedOrgId: req(env, "SIX2FIT_EXPECTED_ORG_ID"),
+            orderItems: orderItemsOn(env),
             log: (event, fields) => console.info(JSON.stringify({ event, ...fields })),
             prefill: {
               enabled: env["SIX2FIT_CONSULT_PREFILL_ENABLED"] === "true",

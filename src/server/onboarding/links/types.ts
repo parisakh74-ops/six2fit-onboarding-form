@@ -26,6 +26,24 @@ export type DealView = {
   createdAt?: string | null;
 };
 
+/** One row of the Deal subform `Order_Items` with the facts of its product (6tofit.com orders only). */
+export type OrderItemView = {
+  productId: string;
+  productName: string | null;
+  cancelled: boolean;
+  /** Product `Requires_Onboarding_Form`. */
+  requiresForm: boolean;
+  /** Product `Form_Type`: Main, Snack, Cellulite, GluteLab, None. */
+  formType: string | null;
+  /** Product `Service_Type`. */
+  serviceType: string | null;
+  /** Product `Package_Duration_months` (1 when empty). */
+  durationMonths: number;
+  quantity: number;
+};
+/** A Request of a Deal as the per-item cycle count needs it. */
+export type DealRequestView = { productId: string | null; completedAt: string | null };
+
 /** Contact facts needed to validate reachability. They are NEVER put into a URL, a token or a response. */
 export type ContactView = { id: string; email: string | null; phone: string | null; mobile: string | null };
 
@@ -56,6 +74,10 @@ export interface CrmDealReader {
   dealHasCompletedRequest?(dealId: string): Promise<boolean>;
   /** Newest `Form_Completion_Date` (ISO) among the Requests of the Deal; `null` = none completed. Used by the Deal guard. */
   latestCompletedRequestAt?(dealId: string): Promise<string | null>;
+  /** Rows of `Order_Items`; empty = a Deal without rows (every existing Deal). Only called when order items are switched on. */
+  getOrderItems?(dealId: string): Promise<OrderItemView[]>;
+  /** Requests of the Deal with their product. Only called for a Deal that has rows. */
+  getDealRequests?(dealId: string): Promise<DealRequestView[]>;
 }
 
 export class CrmReadError extends Error {
@@ -95,6 +117,8 @@ export type IssuedLinkRecord = {
   product_id: string;
   is_first_request: boolean;
   product_related_to?: string | undefined;
+  /** Product of the order item this link is for. Absent on every link of a Deal without order items. */
+  item_product_id?: string | undefined;
 };
 
 /**
@@ -102,9 +126,10 @@ export type IssuedLinkRecord = {
  * compare-and-set so two simultaneous clicks cannot issue two links.
  */
 export interface IssuedLinkStore {
-  latestFor(dealId: string): Promise<IssuedLinkRecord | null>;
-  /** Stores `record` only if the latest link of the Deal is still `expectedLatestJti` (null = none). Returns false on a lost race. */
-  tryRecord(record: IssuedLinkRecord, expectedLatestJti: string | null): Promise<boolean>;
+  /** `slot` = product id of an add-on item, which has its own sequence. Without it: the Deal's own (main) sequence. */
+  latestFor(dealId: string, slot?: string): Promise<IssuedLinkRecord | null>;
+  /** Stores `record` only if the latest link of the sequence is still `expectedLatestJti` (null = none). Returns false on a lost race. */
+  tryRecord(record: IssuedLinkRecord, expectedLatestJti: string | null, slot?: string): Promise<boolean>;
 }
 
 export type LinkSubmissionStatus = "none" | "submitted" | "unresolved";

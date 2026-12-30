@@ -24,18 +24,20 @@ const isErrno = (e: unknown, ...codes: string[]) => typeof e === "object" && e !
 export class FileIssuedLinkStore implements IssuedLinkStore {
   constructor(private readonly baseDir: string) {}
 
-  private dir(dealId: string): string {
-    if (!DEAL_ID.test(dealId)) throw new StoreError("UNAVAILABLE", "invalid deal id", "INVALID_ID");
-    return join(this.baseDir, `deal_${dealId}`);
+  /** The main sequence of a Deal keeps its original folder; an add-on item has a folder of its own, invisible to the main sequence. */
+  private dir(dealId: string, slot?: string): string {
+    if (!DEAL_ID.test(dealId) || (slot !== undefined && !DEAL_ID.test(slot))) throw new StoreError("UNAVAILABLE", "invalid deal id", "INVALID_ID");
+    return join(this.baseDir, slot === undefined ? `deal_${dealId}` : `deal_${dealId}_item_${slot}`);
   }
 
-  private parse(raw: string, dealId: string): IssuedLinkRecord {
+  private parse(raw: string, dealId: string, slot?: string): IssuedLinkRecord {
     try {
       const r = JSON.parse(raw) as IssuedLinkRecord;
       const ok =
         r && r.deal_id === dealId && typeof r.jti === "string" && r.jti.length >= 8 && r.jti.length <= 100 && SCOPES.has(r.scope) &&
         Array.isArray(r.entitlements) && r.entitlements.every((e) => typeof e === "string" && KNOWN_ENTITLEMENTS.has(e)) &&
-        Number.isInteger(r.iat) && Number.isInteger(r.exp) && r.exp > r.iat && typeof r.product_id === "string" && DEAL_ID.test(r.product_id) && typeof r.is_first_request === "boolean";
+        Number.isInteger(r.iat) && Number.isInteger(r.exp) && r.exp > r.iat && typeof r.product_id === "string" && DEAL_ID.test(r.product_id) && typeof r.is_first_request === "boolean" &&
+        (r.item_product_id === undefined || r.item_product_id === r.product_id) && (slot === undefined || r.item_product_id === slot);
       if (!ok) throw new Error("shape");
       return r;
     } catch {
@@ -43,8 +45,8 @@ export class FileIssuedLinkStore implements IssuedLinkStore {
     }
   }
 
-  private async top(dealId: string): Promise<{ gen: number; record: IssuedLinkRecord } | null> {
-    const dir = this.dir(dealId);
+  private async top(dealId: string, slot?: string): Promise<{ gen: number; record: IssuedLinkRecord } | null> {
+    const dir = this.dir(dealId, slot);
     let names: string[];
     try {
       names = await readdir(dir);
@@ -59,15 +61,15 @@ export class FileIssuedLinkStore implements IssuedLinkStore {
     }
     if (gen === 0) return null;
     try {
-      return { gen, record: this.parse(await readFile(join(dir, `g${gen}.json`), "utf8"), dealId) };
+      return { gen, record: this.parse(await readFile(join(dir, `g${gen}.json`), "utf8"), dealId, slot) };
     } catch (e) {
       if (e instanceof StoreError) throw e;
       throw new StoreError("UNAVAILABLE", "registry read failed", "REGISTRY_IO");
     }
   }
 
-  async latestFor(dealId: string): Promise<IssuedLinkRecord | null> {
-    return (await this.top(dealId))?.record ?? null;
+  async latestFor(dealId: string, slot?: string): Promise<IssuedLinkRecord | null> {
+    return (await this.top(dealId, slot))?.record ?? null;
   }
 
   /** Deal ids that have at least one issued link (for the counts-only daily report). */
@@ -80,9 +82,19 @@ export class FileIssuedLinkStore implements IssuedLinkStore {
     }
   }
 
+  /** Add-on items that have their own link sequence (for the counts-only daily report). */
+  async listItemLinks(): Promise<Array<{ dealId: string; slot: string }>> {
+    try {
+      return (await readdir(this.baseDir)).map((n) => /^deal_(\d{6,25})_item_(\d{6,25})$/.exec(n)).filter((m): m is RegExpExecArray => m !== null).map((m) => ({ dealId: m[1] as string, slot: m[2] as string }));
+    } catch (e) {
+      if (isErrno(e, "ENOENT")) return [];
+      throw new StoreError("UNAVAILABLE", "registry read failed", "REGISTRY_IO");
+    }
+  }
+
   /** Newest-first history of a Deal (audit; revoked or expired links stay visible). */
-  async history(dealId: string): Promise<IssuedLinkRecord[]> {
-    const dir = this.dir(dealId);
+  async history(dealId: string, slot?: string): Promise<IssuedLinkRecord[]> {
+    const dir = this.dir(dealId, slot);
     let names: string[];
     try {
       names = await readdir(dir);
@@ -92,14 +104,14 @@ export class FileIssuedLinkStore implements IssuedLinkStore {
     }
     const gens = names.map((n) => GEN_FILE.exec(n)).filter((m): m is RegExpExecArray => m !== null).map((m) => Number(m[1])).sort((a, b) => b - a);
     const out: IssuedLinkRecord[] = [];
-    for (const g of gens) out.push(this.parse(await readFile(join(dir, `g${g}.json`), "utf8"), dealId));
+    for (const g of gens) out.push(this.parse(await readFile(join(dir, `g${g}.json`), "utf8"), dealId, slot));
     return out;
   }
 
-  async tryRecord(record: IssuedLinkRecord, expectedLatestJti: string | null): Promise<boolean> {
-    const dir = this.dir(record.deal_id);
-    this.parse(JSON.stringify(record), record.deal_id); // refuse a malformed record before touching the disk
-    const current = await this.top(record.deal_id);
+  async tryRecord(record: IssuedLinkRecord, expectedLatestJti: string | null, slot?: string): Promise<boolean> {
+    const dir = this.dir(record.deal_id, slot);
+    this.parse(JSON.stringify(record), record.deal_id, slot); // refuse a malformed record before touching the disk
+    const current = await this.top(record.deal_id, slot);
     if ((current?.record.jti ?? null) !== expectedLatestJti) return false;
     const gen = (current?.gen ?? 0) + 1;
     const temp = join(dir, `t-${process.pid}-${randomBytes(6).toString("hex")}.tmp`);

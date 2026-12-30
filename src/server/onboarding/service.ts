@@ -200,7 +200,7 @@ export function createOnboardingService(deps: OnboardingServiceDeps) {
       const rec: SubmissionRecord = {
         subject_key: key, unique_form_key: uniqueFormKey(claims), fingerprint: fp, scope: claims.scope, subject: claims.subject, link_id: claims.jti,
         entitlements: claims.entitlements, answers: validated.answers, verification_state: verification, files, submitted_at: persistedAt,
-        is_first_request: claims.isFirstRequest, product_related_to: claims.productRelatedTo,
+        is_first_request: claims.isFirstRequest, product_related_to: claims.productRelatedTo, ...(claims.itemProductId ? { item_product_id: claims.itemProductId } : {}),
       };
       await deps.afterPersist(rec, { fileBytes }, persistedAt);
     };
@@ -241,7 +241,7 @@ export function createOnboardingService(deps: OnboardingServiceDeps) {
         files: stored,
         submitted_at: new Date(now()).toISOString(),
         is_first_request: claims.isFirstRequest,
-        product_related_to: claims.productRelatedTo,
+        product_related_to: claims.productRelatedTo, ...(claims.itemProductId ? { item_product_id: claims.itemProductId } : {}),
       };
       const extras = deps.sink.deferred ? { fileBytes } : undefined;
       const created = await deps.store.create(key, record, extras);

@@ -24,7 +24,7 @@ export type IssueLinkHttpDeps = {
 const plain = (status: number, error_code: string): Response => Response.json({ error_code, message: error_code }, { status, headers: HEADERS });
 
 /**
- * POST { "deal_id": "<digits>", "renewal"?: true } from a signed internal caller -> a signed onboarding link for that Deal.
+ * POST { "deal_id": "<digits>", "renewal"?: true, "item_product_id"?: "<digits>" } from a signed internal caller -> a signed onboarding link for that Deal.
  * The response never contains customer data: ids, scope, expiry and the two form URLs only.
  */
 export async function handleIssueLink(request: Request, deps: IssueLinkHttpDeps): Promise<Response> {
@@ -40,18 +40,22 @@ export async function handleIssueLink(request: Request, deps: IssueLinkHttpDeps)
 
   let dealId: unknown;
   let renewal = false;
+  let itemProductId: string | undefined;
   try {
     const parsed: unknown = JSON.parse(body);
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed) || Object.keys(parsed).some((k) => k !== "deal_id" && k !== "renewal")) throw new Error("shape");
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed) || Object.keys(parsed).some((k) => k !== "deal_id" && k !== "renewal" && k !== "item_product_id")) throw new Error("shape");
     dealId = (parsed as Record<string, unknown>)["deal_id"];
     const r = (parsed as Record<string, unknown>)["renewal"];
     if (r !== undefined && typeof r !== "boolean") throw new Error("shape");
     renewal = r === true;
+    const item = (parsed as Record<string, unknown>)["item_product_id"];
+    if (item !== undefined && (typeof item !== "string" || !/^\d{6,25}$/.test(item))) throw new Error("shape");
+    itemProductId = item;
   } catch {
     return plain(400, "INVALID_REQUEST");
   }
 
-  const result = await deps.issuer.issue(dealId, { renewal });
+  const result = await deps.issuer.issue(dealId, { renewal, ...(itemProductId !== undefined ? { itemProductId } : {}) });
   if (!result.ok) return Response.json({ error_code: result.error_code, message: result.message, ...(result.jti ? { jti: result.jti } : {}) }, { status: result.httpStatus, headers: HEADERS });
   const { ok: _ok, ...payload } = result;
   return Response.json(payload, { status: 200, headers: HEADERS });

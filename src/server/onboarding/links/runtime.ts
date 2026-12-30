@@ -21,6 +21,8 @@ const unavailable = (): Response => Response.json({ error_code: "ISSUER_NOT_CONF
 export const englishUiOn = (env: Record<string, string | undefined>): boolean => (env["SIX2FIT_ENGLISH_UI"] ?? "").trim().toLowerCase() === "on";
 /** `SIX2FIT_DEAL_GUARD=on` enables the launch-minimum Deal guards (legacy link, remaining package, recent completion). Default off. */
 export const dealGuardOn = (env: Record<string, string | undefined>): boolean => (env["SIX2FIT_DEAL_GUARD"] ?? "").trim().toLowerCase() === "on";
+/** `SIX2FIT_ORDER_ITEMS=on` gives each item of a 6tofit.com order its own link and Request. Default off: the new CRM fields are never read. */
+export const orderItemsOn = (env: Record<string, string | undefined>): boolean => (env["SIX2FIT_ORDER_ITEMS"] ?? "").trim().toLowerCase() === "on";
 const guardWindowDays = (env: Record<string, string | undefined>): number => {
   const n = Number((env["SIX2FIT_DEAL_GUARD_WINDOW_DAYS"] ?? "25").trim());
   return Number.isInteger(n) && n >= 1 && n <= 365 ? n : 25;
@@ -52,7 +54,7 @@ export function defaultIssuerExtras(env: Record<string, string | undefined>): Is
   try {
     if ((env["SIX2FIT_ONBOARDING_STORE"] ?? "").trim().toLowerCase() !== "crm") return {};
     const storageDir = req(env, "SIX2FIT_STAGING_STORAGE_DIR");
-    const { reader } = createCrmReader(env, {}, dealGuardOn(env));
+    const { reader } = createCrmReader(env, {}, dealGuardOn(env), orderItemsOn(env));
     memo = {
       crm: reader,
       links: new FileIssuedLinkStore(join(storageDir, "issued-links")),
@@ -81,6 +83,7 @@ export async function handleIssueLinkFromEnv(request: Request, supplied: IssuerR
       expectedOrgId: req(env, "SIX2FIT_EXPECTED_ORG_ID"),
       englishUi: englishUiOn(env),
       ...(dealGuardOn(env) ? { dealGuard: { windowDays: guardWindowDays(env) } } : {}),
+      orderItems: orderItemsOn(env),
       ttlSeconds: Number(req(env, "SIX2FIT_LINK_TTL_SECONDS")),
       ...(extras.now ? { now: extras.now } : {}),
     });

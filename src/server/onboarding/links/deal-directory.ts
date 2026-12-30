@@ -2,6 +2,7 @@ import { StoreError } from "../errors";
 import type { PrefillResult, SubjectDirectory } from "../ports";
 import type { LinkClaims, Subject } from "../tokens";
 import { selectConsultationPrefill, normalizePhone, PREFILL_GROUPS, type PrefillDecision } from "./prefill";
+import { itemLinkStillValid } from "./order-items";
 import { CrmReadError, type CrmDealReader, type ProductScopeMap } from "./types";
 
 export type DealDirectoryDeps = {
@@ -9,6 +10,8 @@ export type DealDirectoryDeps = {
   products: ProductScopeMap;
   /** Organisation (zgid) the reader must be connected to: the environment guard. */
   expectedOrgId: string;
+  /** Accept links of one order item (checked against the Deal's rows). Off = such a link answers 503 and is never treated as a main link. */
+  orderItems?: boolean;
   log?: (event: string, fields?: Record<string, string | number | boolean>) => void;
   /** Consultation prefill. Absent or `enabled: false` = no prefill (empty form). */
   prefill?: {
@@ -29,6 +32,7 @@ const unavailable = (): StoreError => new StoreError("UNAVAILABLE", "crm could n
  *   - the Deal exists and belongs to the configured organisation (environment guard);
  *   - the Deal still has a Contact that exists and matches the Deal's relation;
  *   - the Deal's Product still maps (explicit table only) to exactly the scope and entitlements claimed by the token.
+ * A link of one order item is checked against that row instead of the main product: still on the Deal, not cancelled, same questions.
  * It fails closed: any CRM read failure is `IDENTITY_UNAVAILABLE` (503); a mismatch is `SUBJECT_NOT_ELIGIBLE` (403); an
  * unknown Deal is `null` (404). The prefill is intentionally EMPTY: no customer data is copied out of the CRM.
  * It never writes anything and has no way to (the reader port is read-only).
@@ -49,6 +53,15 @@ export class DealSubjectDirectory implements SubjectDirectory {
       if (!deal.contactId) throw notEligible();
       const contact = await this.deps.crm.getContact(deal.contactId);
       if (!contact || contact.id !== deal.contactId) throw notEligible();
+      if (claims.itemProductId !== undefined) {
+        if (!this.deps.orderItems || !this.deps.crm.getOrderItems) throw new CrmReadError("NOT_CONFIGURED");
+        const items = await this.deps.crm.getOrderItems(deal.id);
+        if (!itemLinkStillValid(claims.itemProductId, claims.scope, claims.entitlements, deal, items, this.deps.products)) {
+          log("deal_directory.item_mismatch");
+          throw notEligible();
+        }
+        return { prefill: {} };
+      }
       if (!deal.productId) throw notEligible();
       const mapping = this.deps.products.map({ id: deal.productId, name: deal.productName, productRelatedTo: deal.productRelatedTo });
       if (!mapping || mapping.scope !== claims.scope || [...new Set(mapping.entitlements)].sort().join(",") !== [...claims.entitlements].sort().join(",")) {

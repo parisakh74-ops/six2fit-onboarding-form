@@ -6,7 +6,8 @@ import { sha256Hex } from "./canonical";
  *
  *  - v1 (existing, Approved/Tested contract of the Consultation hand-off): `{v:1, consult_submission_id, scope, entitlements, exp}`.
  *    Binds the link to a Consultation submission. Kept verbatim so the Consultation service stays compatible.
- *  - v2 (PROPOSAL, not yet issued by any system): `{v:2, deal_id, jti, scope, entitlements, exp, is_first_request?, product_related_to?}`.
+ *  - v2 (PROPOSAL, not yet issued by any system): `{v:2, deal_id, jti, scope, entitlements, exp, is_first_request?, product_related_to?, item_product_id?}`.
+ *    `item_product_id` is present only on a link for one item of a 6tofit.com order; the Request then carries that product.
  *    Binds the link to ONE CRM Deal (the Production onboarding link is built from the Deal today: dealId, productName,
  *    productRelatedTo, isFirstReq). `jti` is the unique link id; one link can complete the form once.
  * Scope and entitlements come only from the signed claims, never from the URL or the browser.
@@ -23,6 +24,8 @@ export type LinkClaims = {
   jti: string;
   isFirstRequest?: boolean | undefined;
   productRelatedTo?: string | undefined;
+  /** Product of the order item the link is for (absent on links of a Deal without order items). */
+  itemProductId?: string | undefined;
   v: 1 | 2;
 };
 
@@ -93,7 +96,9 @@ export function verifyLinkToken(token: string, secret: string, nowMs: number = D
     const prod = raw["product_related_to"];
     if (first !== undefined && typeof first !== "boolean") throw new TokenError("CLAIMS");
     if (prod !== undefined && (typeof prod !== "string" || prod.length > 255)) throw new TokenError("CLAIMS");
-    return { v: 2, subject: { kind: "deal", dealId }, scope: scope as Scope, entitlements, exp, jti, isFirstRequest: first as boolean | undefined, productRelatedTo: prod as string | undefined };
+    const item = raw["item_product_id"];
+    if (item !== undefined && (typeof item !== "string" || !/^\d{6,25}$/.test(item))) throw new TokenError("CLAIMS");
+    return { v: 2, subject: { kind: "deal", dealId }, scope: scope as Scope, entitlements, exp, jti, isFirstRequest: first as boolean | undefined, productRelatedTo: prod as string | undefined, ...(item !== undefined ? { itemProductId: item } : {}) };
   }
   throw new TokenError("CLAIMS");
 }
