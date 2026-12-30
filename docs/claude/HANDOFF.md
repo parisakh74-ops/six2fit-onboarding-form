@@ -58,7 +58,7 @@ Update this file at every pause and after every deploy. Older, more detailed rec
   now has the `renewal` line (previous source in its Revisions tab); Staging runs ae7b763 (rollback:
   `onboarding-staging-output-pre-ae7b763`).
 
-## Links per order item (P2 to P4): BUILT, NOT DEPLOYED (2026-12-30)
+## Links per order item (P2 to P4): ON STAGING since 2026-12-30 11:41 UTC, not in Production
 - Branch `work/item-form-links` (from `main` 2cb84da). Only for 6tofit.com orders, whose Deal has rows in `Order_Items`. Each row
   with its own form gets its own link, question set and Request; the Request carries that row's product (`Product`), and so do the
   WorkDrive document and the Notion page title. Rules: `links/order-items.ts`; contract: `CREATE_FORM_BUTTON_CONTRACT.md` section 3.
@@ -74,9 +74,14 @@ Update this file at every pause and after every deploy. Older, more detailed rec
 - Seen in CA Dev with the browser session (not the reader grant): `GET /Deals/{id}?fields=id,Order_Items` returns the key, `null` on a
   Deal without rows. With rows it returns
   them (seen on the test Deal below).
-- **Staging install and test approved by the PM 2026-12-30, NOT installed yet:** it waits for the PM's cPanel sign-in. Package
-  `Six2Fit-Release/onboarding-staging-e7e71ce.tgz`, SHA-256 da62f889...930a, entry `index-CSy-jUjZ.js`; Staging still runs ae7b763.
-  Then set `SIX2FIT_ORDER_ITEMS=on` and map the test Combo product. Synthetic Combo + Snack Deal in CA Dev: 6223361000129227068.
+- **Staging (PM approved 2026-12-30):** runs **e7e71ce**, entry `index-CSy-jUjZ.js`, package SHA-256 da62f889...930a. `.htaccess` got
+  `SIX2FIT_ORDER_ITEMS on` and the test Combo product in `SIX2FIT_PRODUCT_SCOPE_MAP`; nothing else changed. Checked: 24 assets 200, entry
+  file equals the local build, Persian and `?lang=en` 200, unsigned issuer call 401, 4 standing cron jobs, Production entry unchanged.
+  Rollback: `onboarding-staging-output-pre-e7e71ce` and `htaccess.onboarding-staging-pre-e7e71ce` in `~/s2f-backups`.
+- A single 5 MB upload to the host was cut off after about 3 minutes; 12 parts (`onboarding-staging-e7e71ce.tgz.p00` to `.p11`, can be
+  deleted) joined by the deploy script worked.
+- **Open: link and form test.** It needs the CA Dev kill switch on for the Create Form clicks; the PM must say yes to that switch
+  separately. Synthetic Combo + Snack Deal in CA Dev: 6223361000129227068.
 - Before switching on: the 2027 main product ids in `SIX2FIT_PRODUCT_SCOPE_MAP` (Snack and Cellulite come from `Form_Type`, not the map),
   and the Zoho callers must send `item_product_id` and write the link to every row in `covers_product_ids`.
 - Known limits: a link of a cancelled item answers 403 (keeping its answers is P8); the second Request of a shared Combo + Cellulite
